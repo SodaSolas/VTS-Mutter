@@ -4,7 +4,7 @@ VTube Studio 插件。听某个应用或麦克风里的人声，让模型跟着�
 
 选应用的方式和 OBS 的“应用音频捕获”一样，只听选中的那一个，不需要虚拟声卡。
 
-需要 Windows 10 2004 以上和 Node.js 22 以上，不用另外安装别的。人声判断用的小模型已经放在 `vendor/` 里，在本机运行，声音不会上传。
+需要 Windows 10 2004 以上和 Node.js 22 以上，不用另外安装别的。判断人声和口型的两个小模型都已经带上，在本机运行，声音不会上传。
 
 ## 使用
 
@@ -30,7 +30,8 @@ VTube Studio 插件。听某个应用或麦克风里的人声，让模型跟着�
 ## 限制
 
 - 主要为说话设计。和弦、鼓点、键盘声一般不会让嘴动，但单独的乐器旋律有时会被当成人声，带伴奏的歌效果会打折。
-- 听不出 b、p、m 和 d、t 的区别，所以遇到 b、p、m 时嘴只会收小，不一定闭紧。
+- b、p、m 多数时候认不出来，这时嘴只会收小，不一定闭紧。
+- 单独拖长的“鱼”容易认成“衣”，“鹅”容易认成“喔”；连着说话时好得多。
 - 几个人同时说话时分不出是谁。
 - 有些应用由另一个应用启动，又没有自己的窗口，这时会算在启动它的那个应用名下。
 - 和别的插件同时写嘴部参数时，VTube Studio 只认先写的那个，界面上会提示。
@@ -42,9 +43,11 @@ VTube Studio 插件。听某个应用或麦克风里的人声，让模型跟着�
 
 - `npm test` 运行测试，不出声，也不碰麦克风。
 - `npm run demo` 用模拟的 VTube Studio 和合成人声看界面。
-- `npm run score` 用 Windows 自带的中文语音给韵母识别打分。
+- `npm run score` 用 Windows 自带的中文语音念单字，给韵母识别打分。单字比连着说话难认，改动前后对比着看就行。
 
-`native/capture.cs` 抓声音，首次启动时用 Windows 自带的编译器编译。`lib/voice.mjs` 用 [Silero VAD](https://github.com/snakers4/silero-vad) 判断有没有人在说话，`lib/analyzer.mjs` 判断是哪个韵母，`lib/mouth.mjs` 把结果变成嘴的动作，`lib/runtime.mjs` 把它们和 VTube Studio 接起来。`public/mouth.js` 画界面上的那张嘴，只影响显示。
+`native/capture.cs` 抓声音，首次启动时用 Windows 自带的编译器编译。`lib/voice.mjs` 用 [Silero VAD](https://github.com/snakers4/silero-vad) 判断有没有人在说话，`lib/analyzer.mjs` 算出频谱和音高，`lib/lips.mjs` 用一个小网络判断嘴在发哪个韵母，`lib/mouth.mjs` 把结果变成嘴的动作，`lib/runtime.mjs` 把它们和 VTube Studio 接起来。`public/mouth.js` 画界面上的那张嘴，只影响显示。
+
+`lib/lips.bin` 是这个网络的参数，用 [FLEURS](https://huggingface.co/datasets/google/fleurs) 的中文真人朗读录音（CC BY 4.0，Google）训练：约 2 小时训练，另外 52 分钟、句子不重复的录音考试。连着说话时韵母认对约八成，之前用共振峰算法约四成。每个音的起止时间是自动对齐的，不是人工标的，所以这个成绩本身也有误差。
 
 `vendor/` 里的模型和运行库都是 MIT 许可，见 `vendor/LICENSES.txt`。
 

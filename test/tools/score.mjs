@@ -5,7 +5,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { Analyzer, VOWELS } from '../../lib/analyzer.mjs';
+import { Analyzer } from '../../lib/analyzer.mjs';
+import { VOWELS } from '../../lib/lips.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'mutter-score-'));
