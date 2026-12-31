@@ -44,11 +44,12 @@ console.log('关闭这个窗口即退出插件。');
 openBrowser();
 
 let closing = false;
-for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
-  process.on(sig, async () => {
-    if (closing) return;
-    closing = true;
-    await app.close().catch(() => {});
-    process.exit(0);
-  });
+async function quit() {
+  if (closing) return;
+  closing = true;
+  await app.close().catch(() => {});
+  process.exit(0);
 }
+for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(sig, quit);
+// 安装版由托盘程序启动，它关闭输入就是要退出；它意外没了，这里也会跟着退出
+if (process.argv.includes('--tray')) process.stdin.on('end', quit).on('error', quit).resume();

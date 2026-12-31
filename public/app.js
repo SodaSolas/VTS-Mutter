@@ -121,7 +121,7 @@ function render() {
   $('lead').textContent = s ? `听“${sourceName(s)}”里的人声对口型` : '先在左边选一个声音来源';
   let hint = '';
   let bad = true;
-  if (serverGone) hint = '重新双击 start.bat 打开插件';
+  if (serverGone) hint = '重新打开 VTS-Mutter';
   else if (!s) { hint = '选应用时只听那一个应用，不会混进别的声音'; bad = false; }
   else if (c.state === 'error') hint = `抓不到声音：${c.detail}`;
   else if (c.state === 'waiting') hint = '这个应用没有打开，打开后会自动接上';

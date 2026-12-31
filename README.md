@@ -6,17 +6,20 @@ VTube Studio 插件。听某个应用或麦克风里的人声，让模型跟着�
 
 选应用的方式和 OBS 的“应用音频捕获”一样，只听选中的那一个，不需要虚拟声卡。
 
-需要 Windows 10 2004 以上和 Node.js 22 以上，不用另外安装别的。判断人声和口型的两个小模型都已经带上，在本机运行，声音不会上传。
+需要 64 位的 Windows 10 2004 以上。判断人声和口型的两个小模型都已经带上，在本机运行，声音不会上传。
 
 ![VTS-Mutter 的界面和几种口型](docs/preview.png)
 
 ## 使用
 
-1. 点仓库页面上的 Code → Download ZIP，解压到一个文件夹。
+1. 到 [Releases](https://github.com/SodaSolas/VTS-Mutter/releases) 下载 `VTS-Mutter-Setup`，双击安装。不用另外装 Node.js。
 2. 在 VTube Studio 设置里打开插件 API，默认端口 8001。
-3. 双击 `start.bat`，浏览器会打开 `http://localhost:8790`。
-4. 第一次连接时，在 VTube Studio 的弹窗里点“允许”。
-5. 在左边选一个应用、麦克风，或整台电脑的声音。
+3. 打开 VTS-Mutter，浏览器会显示 `http://localhost:8790`。第一次连接时，在 VTube Studio 的弹窗里点“允许”。
+4. 在左边选一个麦克风、应用，或整台电脑的声音。
+
+安装包没有数字签名，Windows 可能提示“已保护你的电脑”，点“更多信息”再点“仍要运行”。运行时图标在右下角托盘里，右键可以退出。
+
+不想安装的话，装好 Node.js 22 以上，下载代码（Code → Download ZIP）解压后双击 `start.bat`，效果一样。
 
 一般不用改模型设置：插件会写 `MouthOpen` 和 `MouthSmile`，也会写 `VoiceA`、`VoiceVolumePlusMouthOpen` 这些麦克风口型参数，模型的嘴用哪一套都能动。
 
@@ -57,6 +60,7 @@ VTube Studio 插件。听某个应用或麦克风里的人声，让模型跟着�
 
 - `npm test` 运行测试，不出声，也不碰麦克风。
 - `npm run demo` 用模拟的 VTube Studio 和合成人声看界面。
+- `npm run setup` 打安装包，需要 Inno Setup 6，结果在 `dist/`。
 - `npm run score` 用 Windows 自带的中文语音念单字，对同一批有效帧分别计算关闭校准和校准 100% 的准确率。原有 23 字和另留的 21 字分开计分。合成单字的结果不能代表真人连续说话。
 
 `native/capture.cs` 抓声音，首次启动时用 Windows 自带的编译器编译。`lib/voice.mjs` 用 [Silero VAD](https://github.com/snakers4/silero-vad) 判断有没有人在说话，`lib/analyzer.mjs` 算出频谱和音高，`lib/lips.mjs` 用一个小网络判断嘴在发哪个韵母，`lib/mouth.mjs` 把结果变成嘴的动作，`lib/runtime.mjs` 把它们和 VTube Studio 接起来。`public/mouth.js` 画界面上的那张嘴，只影响显示。

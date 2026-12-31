@@ -8,5 +8,8 @@ corpus/
 *.mp3
 *.parquet
 
+# 打好的安装包，发在 Release 里
+dist/
+
 node_modules/
 .claude/
