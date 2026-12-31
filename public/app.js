@@ -1,3 +1,5 @@
+import { createMouth } from './mouth.js';
+
 const $ = (id) => document.getElementById(id);
 const SPAN_MS = 8000;
 const SOURCES_EVERY_MS = 3000;
@@ -151,14 +153,7 @@ $('enabled').addEventListener('click', () => save({ enabled: !config.enabled }))
 $('reconnect').addEventListener('click', () => call('POST', '/api/reconnect').catch((err) => toast(err.message)));
 
 // ---------- 嘴和曲线 ----------
-function drawMouth({ open, smile, weight }) {
-  const wide = (smile - 0.5) * 2;
-  const x = 58 + wide * 34;
-  const top = -open * weight * 34;
-  const bottom = open * weight * 52;
-  const corner = -wide * 10; // 咧嘴时嘴角上扬
-  $('lips').setAttribute('d', `M${-x} ${corner}C${-x * 0.5} ${top - 6} ${-x * 0.25} ${top - 4} 0 ${top}C${x * 0.25} ${top - 4} ${x * 0.5} ${top - 6} ${x} ${corner}C${x * 0.55} ${bottom + 4} ${x * 0.3} ${bottom + 6} 0 ${bottom + 6}C${-x * 0.3} ${bottom + 6} ${-x * 0.55} ${bottom + 4} ${-x} ${corner}Z`);
-}
+const drawMouth = createMouth($('mouth'));
 
 function drawTrace(now) {
   const canvas = $('trace');
@@ -189,7 +184,7 @@ function frame(now) {
   while (trace.length && now - trace[0].t > SPAN_MS + 500) trace.shift();
   const shown = config?.enabled && now - liveAt < 500 ? live : REST;
   document.body.classList.toggle('on', shown.weight > 0);
-  drawMouth(shown);
+  drawMouth(shown, config?.round ?? 0, now);
   drawTrace(now);
   requestAnimationFrame(frame);
 }

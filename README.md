@@ -44,7 +44,7 @@ VTube Studio 插件。听某个应用或麦克风里的人声，让模型跟着�
 - `npm run demo` 用模拟的 VTube Studio 和合成人声看界面。
 - `npm run score` 用 Windows 自带的中文语音给韵母识别打分。
 
-`native/capture.cs` 抓声音，首次启动时用 Windows 自带的编译器编译。`lib/voice.mjs` 用 [Silero VAD](https://github.com/snakers4/silero-vad) 判断有没有人在说话，`lib/analyzer.mjs` 判断是哪个韵母，`lib/mouth.mjs` 把结果变成嘴的动作，`lib/runtime.mjs` 把它们和 VTube Studio 接起来。
+`native/capture.cs` 抓声音，首次启动时用 Windows 自带的编译器编译。`lib/voice.mjs` 用 [Silero VAD](https://github.com/snakers4/silero-vad) 判断有没有人在说话，`lib/analyzer.mjs` 判断是哪个韵母，`lib/mouth.mjs` 把结果变成嘴的动作，`lib/runtime.mjs` 把它们和 VTube Studio 接起来。`public/mouth.js` 画界面上的那张嘴，只影响显示。
 
 `vendor/` 里的模型和运行库都是 MIT 许可，见 `vendor/LICENSES.txt`。
 
