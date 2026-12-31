@@ -23,6 +23,7 @@ export const ui = {
   '忽略小声': 'Ignore quiet sound',
   'VTube Studio 端口': 'VTube Studio port',
   '现在检查': 'Check now',
+  '作者 Saisaki': 'By Saisaki',
   '导出日志': 'Export log',
   '出了问题，把导出的日志发给作者。里面有设备名、所选应用和音量，没有录音、窗口标题和授权令牌。': 'If something goes wrong, export the log and send it to the author. It contains device names, the app you chose and sound levels, but no audio, window titles or authorization token.',
   '没有导出：{0}': 'Couldn’t export: {0}',
