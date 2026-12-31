@@ -20,6 +20,7 @@ const makeUpdater = (enabled) => new Updater({
   dir: path.join(os.tmpdir(), 'VTS-Mutter-update'),
   assetName: (v) => `VTS-Mutter-Setup-${v}.exe`,
   install: installed ? (file) => runSetup(file, quit) : null,
+  error: lastFailure,
 });
 const openBrowser = () => {
   if (process.argv.includes('--open')) execFile('explorer.exe', [url], () => {});
@@ -39,7 +40,7 @@ try {
       return null;
     }),
   ]);
-  app = await createApp({ dataDir, httpPort, detector, capture: new Capture(exe), makeUpdater, updateFailure: lastFailure });
+  app = await createApp({ dataDir, httpPort, detector, capture: new Capture(exe), makeUpdater });
 } catch (err) {
   if (err.code === 'EADDRINUSE') {
     console.log(`端口 ${httpPort} 已被占用，插件多半已经在运行：${url}`);

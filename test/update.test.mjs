@@ -128,6 +128,11 @@ test('没装成会说明原因，可以再试', async (t) => {
   assert.deepEqual([updater.state.phase, updater.state.error, updater.state.latest], ['idle', '没有装上', '1.2.0']);
   await updater.apply();
   assert.deepEqual([times, updater.state.error], [2, null]);
+
+  // 装到一半失败，旧版被重新打开：自动检查查到新版时，原因还在
+  const again = setup(t, url, { error: '没有装上' }).updater;
+  await again.check({ quiet: true });
+  assert.deepEqual([again.state.latest, again.state.error], ['1.2.0', '没有装上']);
 });
 
 test('连不上时，自动检查不出声，手动检查才说原因', async (t) => {
