@@ -1,3 +1,4 @@
+import { t, tr } from './i18n.js';
 import { fitProfile, prompts, sourceKey } from './profile.js';
 
 const $ = (id) => document.getElementById(id);
@@ -15,18 +16,18 @@ export function createGuide(call) {
     $('guideDetail').textContent = detail;
     $('advance').textContent = action;
     $('advance').disabled = false;
-    $('skip').textContent = step === 'intro' ? '暂时跳过' : '取消';
+    $('skip').textContent = step === 'intro' ? t('暂时跳过') : t('取消');
     $('inputSource').hidden = step !== 'intro';
     $('reading').hidden = step !== 'read';
     $('repeat').hidden = step === 'intro';
-    $('repeat').textContent = step === 'read' ? '重读本组' : '重新开始';
+    $('repeat').textContent = step === 'read' ? t('重读本组') : t('重新开始');
     status('');
   };
   async function begin() {
     source = null;
     sets = [{}, {}];
     result = null;
-    show('intro', '让口型跟上你的发音', '选平时使用的麦克风。分两轮读 14 组短句，约一分钟。第二轮会换字验证。只在本机保存校准参数，不保存录音。', '使用此音源并开始');
+    show('intro', t('让口型跟上你的发音'), t('选平时使用的麦克风。分两轮读 14 组短句，约一分钟。第二轮会换字验证。只在本机保存校准参数，不保存录音。'), t('使用此音源并开始'));
     if (!dialog.open) dialog.showModal();
     $('advance').disabled = true;
     $('inputSource').replaceChildren();
@@ -36,32 +37,32 @@ export function createGuide(call) {
       options = mics.sort((a, b) => Number(Boolean(b.preferred)) - Number(Boolean(a.preferred))).map(({ id, name }) => ({ kind: 'mic', id, name }));
       if (config.source && !options.some((s) => sourceKey(s) === sourceKey(config.source))) options.unshift(config.source);
       for (const s of options) {
-        const o = new Option(s.name || s.exe || '整台电脑的声音', sourceKey(s));
+        const o = new Option(s.name || s.exe || t('整台电脑的声音'), sourceKey(s));
         o.selected = sourceKey(s) === sourceKey(config.source);
         $('inputSource').add(o);
       }
       $('advance').disabled = !options.length;
-      status(options.length ? '开始后该音源会保留为当前输入。用应用音频时，请让应用朗读提示词。' : '没有可用麦克风。连接后重新打开，或先在主界面选择应用。');
+      status(options.length ? t('开始后该音源会保留为当前输入。用应用音频时，请让应用朗读提示词。') : t('没有可用麦克风。连接后重新打开，或先在主界面选择应用。'));
     } catch (err) { status(err.message); }
   }
   function read() {
     rows = [];
     readyAt = performance.now() + 400;
     const round = Math.floor(index / count);
-    show('read', round ? '换一组词验证' : '按平时的语速朗读', '读完这一组再点下一组。请按提示朗读，程序只判断人声和口型，不核对文字。', index === count * 2 - 1 ? '查看结果' : '下一组');
+    show('read', round ? t('换一组词验证') : t('按平时的语速朗读'), t('读完这一组再点下一组。请按提示朗读，程序只判断人声和口型，不核对文字。'), index === count * 2 - 1 ? t('查看结果') : t('下一组'));
     $('advance').disabled = true;
-    $('progress').textContent = (round ? '验证' : '采样') + '  ·  ' + (index % count + 1) + ' / ' + count;
+    $('progress').textContent = (round ? t('验证') : t('采样')) + '  ·  ' + (index % count + 1) + ' / ' + count;
     $('phrase').textContent = prompts[index % count][round + 1];
     $('signal').value = 0;
-    status('等待人声…');
+    status(t('等待人声…'));
   }
   function review() {
     result = fitProfile(...sets);
     const ok = result?.bias;
-    show('review', ok ? '可以试试个人口型' : '建议保留原设置',
-      ok ? '应用后只对当前音源生效，会替换之前的个人校准。随时可以停用。' : '这次没有测出稳定改善。可以换到安静环境重读，或继续使用原设置。',
-      ok ? '应用个人校准' : '保留原设置');
-    if (result) status('验证组目标韵母命中率（各组等权）  原模型 ' + (100 * result.before).toFixed(1) + '% → 校准后 ' + (100 * result.after).toFixed(1) + '%');
+    show('review', ok ? t('可以试试个人口型') : t('建议保留原设置'),
+      ok ? t('应用后只对当前音源生效，会替换之前的个人校准。随时可以停用。') : t('这次没有测出稳定改善。可以换到安静环境重读，或继续使用原设置。'),
+      ok ? t('应用个人校准') : t('保留原设置'));
+    if (result) status(t`验证组目标韵母命中率（各组等权）  原模型 ${(100 * result.before).toFixed(1)}% → 校准后 ${(100 * result.after).toFixed(1)}%`);
   }
   async function finish(patch = {}) {
     await persist({ guided: true, ...patch });
@@ -99,7 +100,7 @@ export function createGuide(call) {
     catch (err) { $('useProfile').checked = config.profile.enabled; window.alert(err.message); }
   };
   $('forget').onclick = async () => {
-    if (window.confirm('删除已保存的个人校准参数？')) {
+    if (window.confirm(t('删除已保存的个人校准参数？'))) {
       try { await persist({ profile: null }); } catch (err) { window.alert(err.message); }
     }
   };
@@ -110,20 +111,20 @@ export function createGuide(call) {
       $('profileSwitch').hidden = !matches;
       $('useProfile').checked = Boolean(matches && c.profile.enabled);
       $('forget').hidden = !c.profile;
-      $('profileNote').textContent = c.profile && !matches ? '个人校准属于其他音源' : '';
+      $('profileNote').textContent = c.profile && !matches ? t('个人校准属于其他音源') : '';
       $('calibration').disabled = $('useProfile').checked;
       $('calibration').closest('label').hidden = $('useProfile').checked;
       if (first && !c.guided) begin();
       first = false;
       if (dialog.open && source && source !== sourceKey(c.source)) {
         begin();
-        status('音源已切换，请重新开始。');
+        status(t('音源已切换，请重新开始。'));
       }
     },
     state(s) {
       capture = s.capture;
       if (dialog.open && dialog.dataset.step === 'read' && capture.state !== 'capturing') {
-        status(capture.detail || '等待音源连接，请检查设备。');
+        status(tr(capture.detail) || t('等待音源连接，请检查设备。'));
       }
     },
     live(l) {
@@ -132,7 +133,7 @@ export function createGuide(call) {
       if (l.sample && rows.length < 150) rows.push(l.sample);
       $('signal').value = Math.min(8, rows.length);
       $('advance').disabled = rows.length < 8;
-      status(rows.length >= 8 ? '已收到人声，读完即可继续。' : l.db < -90 ? '等待人声…' : l.db <= config.gate ? '声音较轻，请靠近麦克风。' : '请继续朗读…');
+      status(rows.length >= 8 ? t('已收到人声，读完即可继续。') : l.db < -90 ? t('等待人声…') : l.db <= config.gate ? t('声音较轻，请靠近麦克风。') : t('请继续朗读…'));
     },
   };
 }

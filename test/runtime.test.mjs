@@ -145,3 +145,20 @@ test('个人校准按音源保存，只保留有效参数，可停用和删除',
   assert.equal(disk.profile, null);
   assert.equal(disk.guided, true);
 });
+
+test('导出日志：有设备、音量和连接情况，没有窗口标题和授权令牌', async (t) => {
+  const { app, put, base, dataDir } = await setup(t, join(vowel('a', { seconds: 0.8 }), silence(1)));
+  await put({ source: { ...SONG.source, title: '和小明的聊天' } });
+  await until(() => app.runtime.live?.speaking, '说话');
+  await wait(300);
+  const res = await fetch(`${base}/api/log`);
+  const text = await res.text();
+  assert.equal(res.status, 200);
+  assert.match(text, /state ready model=/);
+  assert.match(text, /"exe": "song\.exe"/);
+  assert.match(text, /\d\d:\d\d:\d\d\t[1-9]\d*\t-?\d+\t[1-9]\d*%\t0\.\d+\ta/);
+  const token = (await fs.readFile(path.join(dataDir, 'token.txt'), 'utf8')).trim();
+  assert.ok(token && !text.includes(token));
+  assert.ok(!text.includes('小明'));
+  assert.ok(!(await fs.readFile(path.join(dataDir, 'log.txt'), 'utf8')).includes('小明'));
+});

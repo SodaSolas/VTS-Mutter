@@ -2,11 +2,15 @@
 
 # VTS-Mutter
 
+中文 | [English](https://github.com/SodaSolas/VTS-Mutter/blob/main/README.en.md)
+
 VTube Studio 插件。听某个应用或麦克风里的人声，让模型跟着对口型。
 
 选应用的方式和 OBS 的“应用音频捕获”一样，只听选中的那一个，不需要虚拟声卡。
 
 需要 64 位的 Windows 10 2004 以上。判断人声和口型的两个小模型都已经带上，在本机运行，声音不会上传。
+
+界面和安装程序有中文和英文，第一次打开时跟着 Windows 的语言走，之后点左上角的“English”或“中文”随时切换。校准时跟读的词一直是中文。
 
 ![VTS-Mutter 的界面和几种口型](docs/preview.png)
 
@@ -17,7 +21,7 @@ VTube Studio 插件。听某个应用或麦克风里的人声，让模型跟着�
 3. 打开 VTS-Mutter，浏览器会显示 `http://localhost:8790`。第一次连接时，在 VTube Studio 的弹窗里点“允许”。
 4. 在左边选一个麦克风、应用，或整台电脑的声音。
 
-安装包没有数字签名，Windows 可能提示“已保护你的电脑”，点“更多信息”再点“仍要运行”。运行时图标在右下角托盘里，右键可以退出。
+安装包用的是自签名证书（`CN=Saisaki`），Windows 不认识它，可能提示“已保护你的电脑”，点“更多信息”再点“仍要运行”。运行时图标在右下角托盘里，右键可以退出。
 
 插件启动后和每 12 小时会联网查一次 GitHub 上有没有新版本，只提醒，点了“更新”才会下载安装。不想联网，就在页面底部关掉“自动检查新版本”。
 
@@ -46,6 +50,10 @@ VTube Studio 插件。听某个应用或麦克风里的人声，让模型跟着�
 
 只保存一份个人参数，新校准需点“应用个人校准”才会替换旧的。参数跟随麦克风设备 ID、应用程序名或整机音频，无法区分同一个音源里的不同说话人。启用时优先使用个人参数，停用后恢复通用韵母校准。跟读样本只在内存中处理，不保存录音。可点“删除校准”清除本机个人参数。
 
+## 出了问题
+
+在页面底部点“导出日志”，把得到的文本文件发给作者，或贴到 [Issues](https://github.com/SodaSolas/VTS-Mutter/issues)（Issues 是公开的）。里面有系统版本、麦克风名称、所选的应用、模型名、设置，以及最近两分钟每秒的音量和口型。录音、窗口标题、授权令牌和 Windows 用户名不会写进去，插件也不会自己上传。界面打不开时，日志在安装目录的 `data/log.txt`。
+
 ## 限制
 
 - 主要为说话设计。和弦、鼓点、键盘声一般不会让嘴动，但单独的乐器旋律有时会被当成人声，带伴奏的歌效果会打折。
@@ -62,10 +70,10 @@ VTube Studio 插件。听某个应用或麦克风里的人声，让模型跟着�
 
 - `npm test` 运行测试，不出声，也不碰麦克风。
 - `npm run demo` 用模拟的 VTube Studio 和合成人声看界面。
-- `npm run setup` 打安装包，需要 Inno Setup 6，结果在 `dist/`。发布时标签写 `v` 加版本号，并把 `update.json` 和安装包一起上传，漏了它，旧版就收不到更新。
+- `npm run setup` 打安装包，需要 Inno Setup 6，结果在 `dist/`。证书库里有 `CN=Saisaki` 的代码签名证书时会自动签名，没有就不签。发布时标签写 `v` 加版本号，并把 `update.json` 和安装包一起上传，漏了它，旧版就收不到更新。
 - `npm run score` 用 Windows 自带的中文语音念单字，对同一批有效帧分别计算关闭校准和校准 100% 的准确率。原有 23 字和另留的 21 字分开计分。合成单字的结果不能代表真人连续说话。
 
-`native/capture.cs` 抓声音，首次启动时用 Windows 自带的编译器编译。`lib/voice.mjs` 用 [Silero VAD](https://github.com/snakers4/silero-vad) 判断有没有人在说话，`lib/analyzer.mjs` 算出频谱和音高，`lib/lips.mjs` 用一个小网络判断嘴在发哪个韵母，`lib/mouth.mjs` 把结果变成嘴的动作，`lib/runtime.mjs` 把它们和 VTube Studio 接起来。`public/mouth.js` 画界面上的那张嘴，只影响显示。
+`native/capture.cs` 抓声音，首次启动时用 Windows 自带的编译器编译。`lib/voice.mjs` 用 [Silero VAD](https://github.com/snakers4/silero-vad) 判断有没有人在说话，`lib/analyzer.mjs` 算出频谱和音高，`lib/lips.mjs` 用一个小网络判断嘴在发哪个韵母，`lib/mouth.mjs` 把结果变成嘴的动作，`lib/runtime.mjs` 把它们和 VTube Studio 接起来，`lib/log.mjs` 记日志。`public/mouth.js` 画界面上的那张嘴，只影响显示。`public/en.js` 是英文界面的词表，漏翻一句测试就会报错。
 
 `lib/lips.bin` 是这个网络的参数，用 [FLEURS](https://huggingface.co/datasets/google/fleurs) 的中文真人朗读录音（CC BY 4.0，Google）训练，约 7 小时。拿没参与训练的句子考，连着说话时韵母认对 74%～78%。考题里的人和录音设备可能在训练里出现过，换成陌生的人和麦克风会低一些。每个音的起止时间是自动对齐的，不是人工标的，所以成绩本身也有误差。
 

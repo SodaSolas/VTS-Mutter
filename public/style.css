@@ -60,6 +60,7 @@ figcaption { display: flex; justify-content: space-between; font-size: 13px; col
 .tune label { display: grid; grid-template-columns: 5em minmax(0, 1fr) 6.5em; gap: 18px; align-items: center; padding: 9px 0; border-bottom: 1px solid var(--line); }
 .tune input { accent-color: var(--ink); width: 100%; margin: 0; }
 .tune output { font-family: var(--num); text-align: right; font-variant-numeric: tabular-nums; }
+:lang(en) .tune label { grid-template-columns: 10.5em minmax(0, 1fr) 7.5em; }
 .foot { display: flex; justify-content: space-between; align-items: baseline; gap: 10px 24px; flex-wrap: wrap; margin-top: 20px; color: var(--soft); }
 .foot button { color: var(--ink); }
 #version { font-size: 13px; margin-top: 14px; }

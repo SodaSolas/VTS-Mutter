@@ -4,9 +4,11 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
+using System.Globalization;
 using System.IO;
 using System.Reflection;
 using System.Text;
+using System.Text.RegularExpressions;
 using System.Threading;
 using System.Windows.Forms;
 
@@ -20,6 +22,18 @@ static class Tray
     static readonly string Url = "http://localhost:" + Port;
     static readonly Queue<string> LastLines = new Queue<string>();
     static bool quitting;
+
+    /// 语言跟着界面里选的走。还没有设置文件时看系统，规则和 lib/config.mjs 的 firstConfig 一样
+    static string Pick(string root, string zh, string en)
+    {
+        try
+        {
+            string config = File.ReadAllText(Path.Combine(root, "data", "config.json"));
+            return Regex.IsMatch(config, "\"lang\":\\s*\"en\"") ? en : zh;
+        }
+        catch (IOException) { return CultureInfo.CurrentCulture.Name.StartsWith("zh") ? zh : en; }
+        catch (UnauthorizedAccessException) { return zh; }
+    }
 
     static void OpenPage() { Process.Start(new ProcessStartInfo(Url) { UseShellExecute = true }); }
 
@@ -61,7 +75,7 @@ static class Tray
         next.WorkingDirectory = app;
         next.UseShellExecute = false;
         try { Process.Start(next); }
-        catch (Exception err) { MessageBox.Show("没能重新打开插件：" + err.Message + "\n请重新安装 VTS-Mutter。", "VTS-Mutter"); }
+        catch (Exception err) { MessageBox.Show(Pick(app, "没能重新打开插件：", "Couldn't reopen the plugin: ") + err.Message + Pick(app, "\n请重新安装 VTS-Mutter。", "\nPlease reinstall VTS-Mutter."), "VTS-Mutter"); }
         try { Directory.Delete(backup, true); } catch (Exception) { } // 剩下的由插件下次启动时清
     }
 
@@ -152,14 +166,17 @@ static class Tray
 
             var icon = new NotifyIcon { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath), Text = "VTS-Mutter" };
             var menu = new ContextMenuStrip();
-            menu.Items.Add("打开界面", null, delegate { OpenPage(); });
-            menu.Items.Add("退出", null, delegate { quitting = true; Application.Exit(); });
+            var open = menu.Items.Add("", null, delegate { OpenPage(); });
+            var quit = menu.Items.Add("", null, delegate { quitting = true; Application.Exit(); });
+            Action name = delegate { open.Text = Pick(root, "打开界面", "Open"); quit.Text = Pick(root, "退出", "Quit"); };
+            name();
+            menu.Opening += delegate { name(); }; // 每次打开都重新看，界面里刚换的语言马上生效
             icon.ContextMenuStrip = menu;
             icon.DoubleClick += delegate { OpenPage(); };
             server.Exited += delegate { if (!quitting) Application.Exit(); };
 
             try { server.Start(); }
-            catch (Exception err) { MessageBox.Show("没能启动插件：" + err.Message, "VTS-Mutter"); return; }
+            catch (Exception err) { MessageBox.Show(Pick(root, "没能启动插件：", "Couldn't start the plugin: ") + err.Message, "VTS-Mutter"); return; }
             server.BeginOutputReadLine();
             server.BeginErrorReadLine();
             icon.Visible = true;
@@ -183,7 +200,7 @@ static class Tray
             else if (!quitting && server.ExitCode != 0)
             {
                 server.WaitForExit();
-                lock (LastLines) MessageBox.Show(string.Join("\n", LastLines.ToArray()), "VTS-Mutter 已退出");
+                lock (LastLines) MessageBox.Show(string.Join("\n", LastLines.ToArray()), Pick(root, "VTS-Mutter 已退出", "VTS-Mutter has quit"));
             }
         }
     }

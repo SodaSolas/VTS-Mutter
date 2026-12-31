@@ -6,6 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildHelper } from '../lib/capture.mjs';
+import { isccSignArgs, sign } from './sign.mjs';
 import { writeUpdateJson } from './write-update-json.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -23,16 +24,17 @@ try {
   for (const name of ['lib', 'public', 'native', 'vendor', 'server.mjs', 'package.json', 'README.md']) fs.cpSync(path.join(root, name), path.join(stage, name), { recursive: true });
   fs.copyFileSync(process.execPath, path.join(stage, 'node.exe'));
   fs.copyFileSync(path.join(path.dirname(process.execPath), 'LICENSE'), path.join(stage, 'node-LICENSE.txt'));
-  await buildHelper(path.join(stage, 'data')); // 提前编译好，对方电脑上不用再编译
+  const helper = await buildHelper(path.join(stage, 'data')); // 提前编译好，对方电脑上不用再编译
 
   fs.writeFileSync(path.join(tmp, 'tray.cs'), fs.readFileSync(path.join(here, 'tray.cs'), 'utf8').replace('VERSION', version));
   const csc = path.join(process.env.WINDIR, 'Microsoft.NET', 'Framework64', 'v4.0.30319', 'csc.exe');
   execFileSync(csc, ['/nologo', '/utf8output', '/codepage:65001', '/optimize', '/target:winexe', '/platform:x64', '/r:System.Windows.Forms.dll', '/r:System.Drawing.dll',
     `/win32icon:${path.join(stage, 'public', 'favicon.ico')}`, `/out:${path.join(stage, 'VTS-Mutter.exe')}`, 'tray.cs'], { cwd: tmp, stdio: 'inherit' });
+  sign(helper, path.join(stage, 'VTS-Mutter.exe')); // node.exe 自带 Node.js 官方的签名，不动它
 
   for (const name of fs.readdirSync(here).filter((f) => /\.(png|isl)$/.test(f))) fs.copyFileSync(path.join(here, name), path.join(tmp, name));
   fs.writeFileSync(path.join(tmp, 'setup.iss'), `\ufeff${fs.readFileSync(path.join(here, 'setup.iss'), 'utf8')}`); // 有 BOM 才按 UTF-8 读
-  execFileSync(iscc, ['/Qp', `/DVersion=${version}`, `/DStage=${stage}`, `/DOut=${tmp}`, 'setup.iss'], { cwd: tmp, stdio: 'inherit' });
+  execFileSync(iscc, ['/Qp', `/DVersion=${version}`, `/DStage=${stage}`, `/DOut=${tmp}`, ...isccSignArgs(), 'setup.iss'], { cwd: tmp, stdio: 'inherit' });
   const name = `VTS-Mutter-Setup-${version}.exe`;
   fs.mkdirSync(path.join(root, 'dist'), { recursive: true });
   fs.copyFileSync(path.join(tmp, name), path.join(root, 'dist', name));
