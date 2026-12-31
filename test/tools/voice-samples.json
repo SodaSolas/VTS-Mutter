@@ -1,0 +1,11 @@
+[
+  {"id": "a1", "vowel": "a", "text": "啊。"}, {"id": "a2", "vowel": "a", "text": "他。"}, {"id": "a3", "vowel": "a", "text": "哈。"}, {"id": "a4", "vowel": "a", "text": "妈。"},
+  {"id": "i1", "vowel": "i", "text": "衣。"}, {"id": "i2", "vowel": "i", "text": "七。"}, {"id": "i3", "vowel": "i", "text": "低。"}, {"id": "i4", "vowel": "i", "text": "西。"},
+  {"id": "u1", "vowel": "u", "text": "屋。"}, {"id": "u2", "vowel": "u", "text": "书。"}, {"id": "u3", "vowel": "u", "text": "哭。"}, {"id": "u4", "vowel": "u", "text": "粗。"},
+  {"id": "v1", "vowel": "v", "text": "迂。"}, {"id": "v2", "vowel": "v", "text": "区。"}, {"id": "v3", "vowel": "v", "text": "虚。"},
+  {"id": "e1", "vowel": "e", "text": "鹅。"}, {"id": "e2", "vowel": "e", "text": "喝。"}, {"id": "e3", "vowel": "e", "text": "车。"},
+  {"id": "o1", "vowel": "o", "text": "喔。"}, {"id": "o2", "vowel": "o", "text": "波。"}, {"id": "o3", "vowel": "o", "text": "多。"},
+  {"id": "ie1", "vowel": "ie", "text": "椰。"}, {"id": "ie2", "vowel": "ie", "text": "切。"},
+  {"id": "say1", "text": "大家好，今天我们来唱一首歌，希望你们喜欢。"},
+  {"id": "say2", "text": "爸爸妈妈不怕胖，跑步爬坡买白菜。"}
+]

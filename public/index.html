@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VTS-Mutter</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<aside>
+  <header>
+    <h1>VTS-Mutter</h1>
+    <p id="conn" role="status"></p>
+    <button id="reconnect" class="text" hidden>重新连接</button>
+  </header>
+  <div id="sources" role="radiogroup" aria-label="听哪里的声音"></div>
+</aside>
+<main>
+  <h2 id="lead"></h2>
+  <p id="hint" role="status"></p>
+  <section class="stage">
+    <svg id="mouth" viewBox="-100 -70 200 140" role="img" aria-label="当前嘴形"><path id="lips"/></svg>
+    <figure>
+      <canvas id="trace"></canvas>
+      <figcaption><span>8 秒前</span><span>嘴张开的幅度</span><span>现在</span></figcaption>
+    </figure>
+  </section>
+  <section class="tune">
+    <label><span>张嘴幅度</span><input id="strength" type="range" min="0.3" max="2" step="0.05"><output></output></label>
+    <label><span>嘴角变化</span><input id="round" type="range" min="0" max="1" step="0.05"><output></output></label>
+    <label><span>忽略小声</span><input id="gate" type="range" min="-80" max="-20" step="1"><output></output></label>
+  </section>
+  <p class="foot">
+    <button id="enabled"></button>
+    <label>VTube Studio 端口 <input id="port" type="number" min="1" max="65535"></label>
+  </p>
+</main>
+<div id="toast" role="alert" hidden></div>
+<script type="module" src="/app.js"></script>
+</body>
+</html>

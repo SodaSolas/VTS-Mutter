@@ -1,0 +1,95 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import { createApp } from '../lib/app.mjs';
+import { sanitizeConfig } from '../lib/config.mjs';
+import { MockVts } from './mock-vts.mjs';
+import { fakeCapture, join, silence, vowel } from './synth.mjs';
+
+const wait = (ms) => new Promise((r) => { setTimeout(r, ms); });
+async function until(check, what, ms = 4000) {
+  for (const end = performance.now() + ms; performance.now() < end; await wait(10)) if (check()) return;
+  assert.fail(`等不到：${what}`);
+}
+const APPS = [{ pid: 1, exe: 'song.exe', name: '播放器', title: '歌', audio: true, peak: 0.1 }];
+
+async function setup(t, sound) {
+  const mock = await new MockVts().listen(0);
+  const dataDir = await fs.mkdtemp(path.join(os.tmpdir(), 'mutter-test-'));
+  const app = await createApp({ dataDir, httpPort: 0, vtsPort: mock.port, capture: await fakeCapture(sound, APPS) });
+  t.after(async () => { await app.close(); mock.close(); await fs.rm(dataDir, { recursive: true, force: true }); });
+  const base = `http://localhost:${app.port}`;
+  const put = async (patch, headers = {}) => fetch(`${base}/api/config`, { method: 'PUT', body: JSON.stringify(patch), headers });
+  await until(() => app.runtime.vts.state === 'ready', '连接');
+  return { mock, app, base, put, dataDir };
+}
+const SONG = { source: { kind: 'app', exe: 'song.exe', name: '播放器', title: '歌' } };
+
+test('选好应用后嘴跟着动，说完把嘴还给面捕', async (t) => {
+  const { mock, put } = await setup(t, join(vowel('a', { seconds: 0.8 }), silence(3)));
+  mock.tracking.MouthOpen = 0.33; // 面捕正给出的值
+  await put(SONG);
+  await until(() => mock.value('MouthOpen') > 0.6, '张嘴');
+  await until(() => mock.value('VoiceA') > 0.5 && mock.value('VoiceVolumePlusMouthOpen') > 0.6, '麦克风口型参数');
+  await until(() => mock.injected.get('MouthOpen').weight === 0, '松手');
+  assert.equal(mock.value('MouthOpen'), 0.33);
+  const sent = mock.calls.length;
+  await wait(400);
+  assert.ok(mock.calls.length <= sent + 1, '没人说话时不该继续发送');
+});
+
+test('暂停后立刻松手，继续后恢复', async (t) => {
+  const { mock, put } = await setup(t, vowel('a', { seconds: 2 }));
+  await put(SONG);
+  await until(() => mock.value('MouthOpen') > 0.6, '张嘴');
+  await put({ enabled: false });
+  await until(() => mock.injected.get('MouthOpen').weight === 0, '松手');
+  await wait(150);
+  assert.equal(mock.injected.get('MouthOpen').weight, 0);
+  await put({ enabled: true });
+  await until(() => mock.value('MouthOpen') > 0.6, '恢复');
+});
+
+test('来源突然没声音数据时也会松手', async (t) => {
+  const { mock, app, put } = await setup(t, vowel('a', { seconds: 2 }));
+  await put(SONG);
+  await until(() => mock.value('MouthOpen') > 0.6, '张嘴');
+  app.runtime.capture.stop();
+  await until(() => mock.injected.get('MouthOpen').weight === 0, '松手', 1000);
+});
+
+test('嘴部参数被别的插件占用时说明原因，对方放开后恢复', async (t) => {
+  const { mock, app, put } = await setup(t, vowel('a', { seconds: 2 }));
+  mock.taken.add('MouthOpen');
+  await put(SONG);
+  await until(() => /另一个插件/.test(app.runtime.problem), '提示');
+  mock.taken.clear();
+  await until(() => app.runtime.problem === '' && mock.value('MouthOpen') > 0.6, '恢复');
+});
+
+test('VTube Studio 重启后自动重连，不重复要授权', async (t) => {
+  const { mock, app, put } = await setup(t, vowel('a', { seconds: 2 }));
+  await put(SONG);
+  mock.dropConnections();
+  await until(() => app.runtime.vts.state === 'offline', '断开');
+  mock.injected.clear();
+  await until(() => mock.value('MouthOpen') > 0.6, '重连后继续', 6000);
+  assert.equal(mock.tokens.size, 1);
+});
+
+test('设置会保存，不合法的值会被纠正', async (t) => {
+  const { put, dataDir } = await setup(t, silence(1));
+  const saved = await (await put({ ...SONG, strength: 99, round: 'x', gate: -300 })).json();
+  assert.deepEqual([saved.strength, saved.round, saved.gate], [2, 0.6, -80]);
+  assert.deepEqual(JSON.parse(await fs.readFile(path.join(dataDir, 'config.json'), 'utf8')), saved);
+  assert.equal(sanitizeConfig({ source: { kind: 'app' } }).source, null);
+});
+
+test('只接受本机页面的请求', async (t) => {
+  const { put, base } = await setup(t, silence(1));
+  assert.equal((await put({ enabled: false }, { origin: 'http://evil.example' })).status, 403);
+  assert.equal((await fetch(`${base}/`)).status, 200);
+  assert.equal((await fetch(`${base}/api/sources`)).status, 200);
+});

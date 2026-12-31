@@ -1,0 +1,92 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { Analyzer, VOWELS } from '../lib/analyzer.mjs';
+import { Mouth, toParameters } from '../lib/mouth.mjs';
+import { beep, drums, hiss, join, mix, sideChords, silence, typing, vowel } from './synth.mjs';
+
+function analyze(sound) {
+  const frames = [];
+  new Analyzer().push(sound, (f) => frames.push(f));
+  return frames;
+}
+function mouthOf(sound, settings = {}) {
+  const mouth = new Mouth();
+  Object.assign(mouth.settings, settings);
+  return analyze(sound).map((f) => mouth.update(f));
+}
+const average = (list, key) => list.reduce((s, x) => s + key(x), 0) / list.length;
+const shown = (m) => m.open * m.weight;
+const middle = (list) => list.slice(Math.floor(list.length * 0.3), Math.floor(list.length * 0.9));
+
+for (const voice of ['male', 'female']) {
+  for (const v of ['a', 'i', 'u', 'e', 'o', 'v']) {
+    test(`认得出${voice === 'male' ? '男声' : '女声'}的 ${v}`, () => {
+      const frames = middle(analyze(vowel(v, { voice, seconds: 0.6 })));
+      const right = frames.filter((f) => VOWELS.every((o) => f.vowels[o] <= f.vowels[v])).length;
+      assert.ok(right / frames.length > 0.8, `${right}/${frames.length}`);
+      assert.ok(average(frames, (f) => f.voice) > 0.8, '应判为人声');
+    });
+  }
+}
+
+test('嘴形：a 张得最大，i 咧开，u 收圆', () => {
+  const [a, i, u] = ['a', 'i', 'u'].map((v) => middle(mouthOf(vowel(v, { seconds: 0.6 }))));
+  const open = (m) => average(m, shown);
+  const smile = (m) => average(m, (x) => x.smile);
+  assert.ok(open(a) > open(i) + 0.3 && open(a) > open(u) + 0.3);
+  assert.ok(smile(i) > 0.6 && smile(u) < 0.4);
+});
+
+for (const [name, make] of [['白噪声', hiss], ['鼓点', drums], ['键盘声', typing], ['提示音', beep]]) {
+  test(`${name}不会让嘴张开`, () => {
+    assert.ok(Math.max(...mouthOf(make(3)).map(shown)) < 0.1);
+  });
+}
+
+test('两侧的伴奏不影响正中间的人声', () => {
+  const line = join(...['a', 'i', 'u', 'o', 'a'].flatMap((v) => [vowel(v, { seconds: 0.3 }), silence(0.2)]));
+  const clean = mouthOf(line).map(shown);
+  const mixed = mouthOf(mix(line, sideChords(2.5, 0.03))).map(shown);
+  const drift = clean.reduce((s, x, k) => s + Math.abs(x - mixed[k]), 0) / clean.length;
+  assert.ok(drift < 0.12, `平均偏差 ${drift.toFixed(3)}`);
+});
+
+test('轻声和大声说话，嘴张得差不多大', () => {
+  const run = (level) => average(mouthOf(join(...Array(8).fill([vowel('a', { level }), silence(0.1)]).flat())).slice(200), shown);
+  const [soft, loud] = [run(0.03), run(0.5)];
+  assert.ok(Math.abs(soft - loud) < 0.12, `${soft.toFixed(2)} 与 ${loud.toFixed(2)}`);
+});
+
+test('词间停顿不松手，说完后松手', () => {
+  const m = mouthOf(join(vowel('a'), silence(0.2), vowel('o'), silence(1)));
+  assert.ok(Math.min(...m.slice(12, 95).map((x) => x.weight)) === 1);
+  assert.equal(m.at(-1).weight, 0);
+});
+
+test('开口延迟在 80 毫秒以内', () => {
+  const m = mouthOf(join(silence(0.5), vowel('a', { seconds: 0.5 })));
+  const at = m.findIndex((x) => shown(x) > 0.2) * 10 - 500;
+  assert.ok(at > 0 && at <= 80, `${at} 毫秒`);
+});
+
+test('低于设定音量的声音不理会', () => {
+  const sound = vowel('a', { level: 0.01 });
+  assert.ok(Math.max(...mouthOf(sound, { gate: -80 }).map(shown)) > 0.1);
+  assert.equal(Math.max(...mouthOf(sound, { gate: -30 }).map(shown)), 0);
+});
+
+test('不管怎么切块，结果都一样', () => {
+  const sound = vowel('e');
+  const frames = [];
+  const analyzer = new Analyzer();
+  for (let at = 0; at < sound.length; at += 74) analyzer.push(sound.subarray(at, at + 74), (f) => frames.push(f.db));
+  assert.deepEqual(frames, analyze(sound).map((f) => f.db));
+});
+
+test('写出的参数都在 0 到 1 之间，元音合计不超过 1', () => {
+  for (const m of mouthOf(join(...VOWELS.filter((v) => v !== 'ie').map((v) => vowel(v, { level: 0.9 }))), { strength: 2, round: 1 })) {
+    const p = Object.fromEntries(toParameters(m).map((x) => [x.id, x.value]));
+    for (const [id, x] of Object.entries(p)) assert.ok(x >= 0 && x <= 1, `${id}=${x}`);
+    assert.ok(p.VoiceA + p.VoiceI + p.VoiceU + p.VoiceE + p.VoiceO <= 1.0001);
+  }
+});
