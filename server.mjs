@@ -1,14 +1,26 @@
+import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { execFile } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { createApp } from './lib/app.mjs';
 import { Capture, buildHelper } from './lib/capture.mjs';
+import { installed, lastFailure, runSetup } from './lib/install.mjs';
+import { Updater } from './lib/update.mjs';
 import { loadVoiceDetector } from './lib/voice.mjs';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 const dataDir = path.join(root, 'data');
 const httpPort = Number(process.env.PORT) || 8790;
 const url = `http://localhost:${httpPort}`;
+const { version } = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
+// 从源码运行时只提醒有新版本，不替人改代码
+const makeUpdater = (enabled) => new Updater({
+  repo: 'SodaSolas/VTS-Mutter', version, enabled,
+  dir: path.join(os.tmpdir(), 'VTS-Mutter-update'),
+  assetName: (v) => `VTS-Mutter-Setup-${v}.exe`,
+  install: installed ? (file) => runSetup(file, quit) : null,
+});
 const openBrowser = () => {
   if (process.argv.includes('--open')) execFile('explorer.exe', [url], () => {});
 };
@@ -27,7 +39,7 @@ try {
       return null;
     }),
   ]);
-  app = await createApp({ dataDir, httpPort, detector, capture: new Capture(exe) });
+  app = await createApp({ dataDir, httpPort, detector, capture: new Capture(exe), makeUpdater, updateFailure: lastFailure });
 } catch (err) {
   if (err.code === 'EADDRINUSE') {
     console.log(`端口 ${httpPort} 已被占用，插件多半已经在运行：${url}`);
@@ -38,7 +50,7 @@ try {
   process.exit(1);
 }
 
-console.log('VTS-Mutter 已启动');
+console.log(`VTS-Mutter ${version} 已启动`);
 console.log(`界面：${url}`);
 console.log('关闭这个窗口即退出插件。');
 openBrowser();

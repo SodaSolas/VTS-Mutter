@@ -13,6 +13,7 @@
     <h1><img src="/icon.svg" alt="" width="24" height="24">VTS-Mutter</h1>
     <p id="conn" role="status"></p>
     <button id="reconnect" class="text" hidden>重新连接</button>
+    <div id="update" hidden></div>
   </header>
   <div id="sources" role="radiogroup" aria-label="听哪里的声音"></div>
 </aside>
@@ -41,6 +42,10 @@
   <p class="foot">
     <button id="enabled"></button>
     <label>VTube Studio 端口 <input id="port" type="number" min="1" max="65535"></label>
+  </p>
+  <p class="foot" id="version" hidden>
+    <span><span id="version-text" role="status"></span> <button class="text" id="check-now">现在检查</button></span>
+    <label><input type="checkbox" id="check-updates"> 自动检查新版本</label>
   </p>
 </main>
 <dialog id="guide" aria-labelledby="guideTitle" aria-describedby="guideDetail">

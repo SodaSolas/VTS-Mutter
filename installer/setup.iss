@@ -40,10 +40,17 @@ Name: desktop; Description: "在桌面放一个快捷方式"
 
 [Icons]
 Name: "{autoprograms}\VTS-Mutter"; Filename: "{app}\VTS-Mutter.exe"
-Name: "{autodesktop}\VTS-Mutter"; Filename: "{app}\VTS-Mutter.exe"; Tasks: desktop
+Name: "{autodesktop}\VTS-Mutter"; Filename: "{app}\VTS-Mutter.exe"; Tasks: desktop; Check: WantsDesktopIcon
 
 [Run]
 Filename: "{app}\VTS-Mutter.exe"; Description: "现在打开 VTS-Mutter"; Flags: nowait postinstall skipifsilent
+
+[Code]
+{ 插件自己更新时会带 /RELAUNCH=1，用户删掉的桌面快捷方式不放回来。重新打开由更新助手负责，见 tray.cs }
+function WantsDesktopIcon(): Boolean;
+begin
+  Result := (ExpandConstant('{param:relaunch|0}') <> '1') or FileExists(ExpandConstant('{autodesktop}\VTS-Mutter.lnk'));
+end;
 
 [Messages]
 SetupAppTitle=安装

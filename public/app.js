@@ -14,6 +14,9 @@ const heardAt = new Map();   // pid → 上次有声音的时间
 let live = REST;
 let liveAt = 0;
 let serverGone = false;
+let update = null;           // 更新的状态；演示界面没有这项功能
+let checked = false;         // 这次打开后成功查过更新
+let reopenBy = 0;            // 正在换新版本，这个时间之前断线都算正常
 const trace = []; // {t, open, on}
 
 function h(tag, props = {}, ...kids) {
@@ -115,13 +118,15 @@ function render() {
   if (!config) return;
   const c = state.capture;
   const s = config.source;
-  $('conn').textContent = serverGone ? '插件已退出' : CONN[state.conn] ?? (state.model ? `已连接，模型是 ${state.model}` : '已连接，还没有加载模型');
+  const updating = serverGone && Date.now() < reopenBy;
+  $('conn').textContent = updating ? '正在换成新版本' : serverGone ? '插件已退出' : CONN[state.conn] ?? (state.model ? `已连接，模型是 ${state.model}` : '已连接，还没有加载模型');
   $('reconnect').hidden = serverGone || !['offline', 'denied'].includes(state.conn);
 
   $('lead').textContent = s ? `听“${sourceName(s)}”里的人声对口型` : '先在左边选一个声音来源';
   let hint = '';
   let bad = true;
-  if (serverGone) hint = '重新打开 VTS-Mutter';
+  if (updating) { hint = '正在换成新版本，几秒后自动回来'; bad = false; }
+  else if (serverGone) hint = '重新打开 VTS-Mutter';
   else if (!s) { hint = '选应用时只听那一个应用，不会混进别的声音'; bad = false; }
   else if (c.state === 'error') hint = `抓不到声音：${c.detail}`;
   else if (c.state === 'waiting') hint = '这个应用没有打开，打开后会自动接上';
@@ -145,6 +150,7 @@ function renderControls() {
     $(id).nextElementSibling.textContent = format($(id).valueAsNumber);
   }
   if (document.activeElement !== $('port')) $('port').value = config.port;
+  $('check-updates').checked = config.checkUpdates;
 }
 for (const [id, format] of Object.entries(SLIDERS)) {
   $(id).addEventListener('input', () => { $(id).nextElementSibling.textContent = format($(id).valueAsNumber); });
@@ -153,6 +159,28 @@ for (const [id, format] of Object.entries(SLIDERS)) {
 $('port').addEventListener('change', () => save({ port: $('port').valueAsNumber }));
 $('enabled').addEventListener('click', () => save({ enabled: !config.enabled }));
 $('reconnect').addEventListener('click', () => call('POST', '/api/reconnect').catch((err) => toast(err.message)));
+
+// ---------- 更新 ----------
+const callUpdate = (what) => call('POST', `/api/update/${what}`).catch((err) => toast(err.message));
+$('check-now').addEventListener('click', () => callUpdate('check'));
+$('check-updates').addEventListener('change', () => save({ checkUpdates: $('check-updates').checked }));
+
+function renderUpdate() {
+  const { version, phase, latest, page, progress, error, canInstall } = update;
+  const busy = { downloading: `正在下载 ${latest}，${progress}%`, installing: `正在安装 ${latest}，马上回来` }[phase];
+  $('version').hidden = false;
+  $('check-now').disabled = phase !== 'idle';
+  $('version-text').textContent = `当前版本 ${version}。${busy
+    ?? (phase === 'checking' ? '正在检查…' : error ? `没有成功：${error}。` : latest ? `有新版本 ${latest}。` : checked ? '已经是最新。' : '')}`;
+
+  $('update').hidden = !latest;
+  if (!latest) return;
+  const link = h('a', { href: page, target: '_blank', rel: 'noreferrer', textContent: canInstall ? '看看改了什么' : '去下载' });
+  $('update').replaceChildren(...(busy ? [h('p', { textContent: busy })] : [
+    h('p', { textContent: error ? `没有更新成功：${error}` : `有新版本 ${latest}` }),
+    h('div', {}, canInstall && h('button', { textContent: error ? '再试一次' : '更新', title: '更新时嘴会停大约十秒', onclick: () => callUpdate('apply') }), link),
+  ]));
+}
 
 // ---------- 嘴和曲线 ----------
 const drawMouth = createMouth($('mouth'));
@@ -198,6 +226,13 @@ const stream = new EventSource('/api/stream');
 const on = (event, fn) => stream.addEventListener(event, (e) => fn(JSON.parse(e.data)));
 on('config', (c) => { config = c; guide.configure(c); renderSources(); renderControls(); render(); });
 on('state', (s) => { state = s; guide.state(s); render(); });
+on('update', (d) => {
+  if (update && update.version !== d.version) { location.reload(); return; } // 换过版本，页面也要用新的
+  if (update?.phase === 'checking' && d.phase === 'idle' && !d.error) checked = true;
+  reopenBy = d.phase === 'installing' ? Date.now() + 120_000 : 0;
+  update = d;
+  renderUpdate();
+});
 on('live', (l) => {
   guide.live(l);
   const changed = l.speaking !== live.speaking;

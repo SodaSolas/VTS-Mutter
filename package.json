@@ -11,6 +11,6 @@
     "demo": "node test/demo.mjs",
     "score": "node test/tools/score.mjs",
     "setup": "node installer/build.mjs",
-    "test": "node --test test/analyzer.test.mjs test/voice.test.mjs test/runtime.test.mjs test/capture.test.mjs"
+    "test": "node --test test/analyzer.test.mjs test/voice.test.mjs test/runtime.test.mjs test/capture.test.mjs test/update.test.mjs"
   }
 }
