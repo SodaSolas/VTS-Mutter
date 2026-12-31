@@ -8,10 +8,11 @@ VTube Studio 插件。听某个应用或麦克风里的人声，让模型跟着�
 
 ## 使用
 
-1. 在 VTube Studio 设置里打开插件 API，默认端口 8001。
-2. 双击 `start.bat`，浏览器会打开 `http://localhost:8790`。
-3. 第一次连接时，在 VTube Studio 的弹窗里点“允许”。
-4. 在左边选一个应用、麦克风，或整台电脑的声音。
+1. 点仓库页面上的 Code → Download ZIP，解压到一个文件夹。
+2. 在 VTube Studio 设置里打开插件 API，默认端口 8001。
+3. 双击 `start.bat`，浏览器会打开 `http://localhost:8790`。
+4. 第一次连接时，在 VTube Studio 的弹窗里点“允许”。
+5. 在左边选一个应用、麦克风，或整台电脑的声音。
 
 一般不用改模型设置：插件会写 `MouthOpen` 和 `MouthSmile`，也会写 `VoiceA`、`VoiceVolumePlusMouthOpen` 这些麦克风口型参数，模型的嘴用哪一套都能动。
 

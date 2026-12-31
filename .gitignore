@@ -1,0 +1,12 @@
+# 授权令牌、个人设置和本机编译出来的文件，不能提交
+data/
+
+# 训练用的录音不放进仓库
+corpus/
+*.wav
+*.flac
+*.mp3
+*.parquet
+
+node_modules/
+.claude/
