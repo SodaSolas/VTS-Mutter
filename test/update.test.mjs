@@ -9,7 +9,7 @@ import { Updater, isNewer, parseProxy } from '../lib/update.mjs';
 
 const REPO = 'someone/app';
 const body = Buffer.alloc(300_000, 'installer');
-const sha = (b) => `sha256:${createHash('sha256').update(b).digest('hex')}`;
+const sha = (b) => createHash('sha256').update(b).digest('hex');
 
 const listen = async (t, handler) => {
   const server = http.createServer(handler);
@@ -18,21 +18,17 @@ const listen = async (t, handler) => {
   return { server, url: `http://127.0.0.1:${server.address().port}` };
 };
 
-/** 假的 GitHub：接口和下载都在一起，下载会先跳转一次 */
-async function github(t, { tag = 'v1.2.0', asset = {}, file = body, status = 200, moved = '/cdn', site } = {}) {
+/** 假的 GitHub：update.json 和安装包都会先跳转一次 */
+async function github(t, { version = '1.2.0', info = {}, files, file = body, status = 200, moved = '/cdn' } = {}) {
   const seen = [];
   const { url } = await listen(t, (req, res) => {
     seen.push(req.url);
-    if (req.url === `/repos/${REPO}/releases/latest`) {
+    if (req.url === `/${REPO}/releases/latest/download/update.json`) {
+      res.writeHead(302, { location: '/info' }).end();
+    } else if (req.url === '/info') {
       res.writeHead(status);
-      res.end(JSON.stringify({
-        tag_name: tag,
-        assets: asset ? [{
-          name: 'app-1.2.0.exe', size: body.length, digest: sha(body),
-          browser_download_url: `${site ?? url}/${REPO}/releases/download/v1.2.0/app-1.2.0.exe`, ...asset,
-        }] : [],
-      }));
-    } else if (req.url.startsWith(`/${REPO}/releases/download/`)) {
+      res.end(JSON.stringify({ version, files: files ?? { 'app-1.2.0.exe': { size: body.length, sha256: sha(body), ...info } } }));
+    } else if (req.url === `/${REPO}/releases/download/v1.2.0/app-1.2.0.exe`) {
       res.writeHead(302, { location: moved }).end();
     } else if (req.url === '/cdn') {
       res.end(file);
@@ -46,7 +42,7 @@ function setup(t, url, over = {}) {
   t.after(() => fs.rmSync(path.dirname(dir), { recursive: true, force: true }));
   const installs = [];
   const updater = new Updater({
-    repo: REPO, version: '1.1.0', dir, api: url, site: url, proxy: async () => null,
+    repo: REPO, version: '1.1.0', dir, site: url, proxy: async () => null,
     assetName: (v) => `app-${v}.exe`,
     install: async (file) => { installs.push(fs.readFileSync(file)); },
     ...over,
@@ -56,7 +52,7 @@ function setup(t, url, over = {}) {
 
 test('版本号按数字比较，认不出的一律不算新', () => {
   for (const [a, b, want] of [
-    ['v1.2.0', '1.1.9', true], ['1.10.0', '1.9.0', true], ['2.0.0', '1.99.99', true],
+    ['1.2.0', '1.1.9', true], ['1.10.0', '1.9.0', true], ['2.0.0', '1.99.99', true],
     ['1.1.0', '1.1.0', false], ['1.0.9', '1.1.0', false], ['1.2.0-beta', '1.1.0', false], [undefined, '1.1.0', false],
   ]) assert.equal(isNewer(a, b), want, `${a} 对 ${b}`);
 });
@@ -87,26 +83,27 @@ test('查到新版，下载、核对，再交给安装', async (t) => {
   assert.ok(progress.every((p, i) => !i || p >= progress[i - 1]));
 });
 
-test('已经是最新，或者新版的文件还没传上去，都不提醒', async (t) => {
-  for (const over of [{ tag: 'v1.1.0' }, { asset: null }, { asset: { name: 'other.zip' } }]) {
+test('已经是最新就不提醒，信息不完整也不会下载', async (t) => {
+  for (const [over, reason] of [
+    [{ version: '1.1.0' }, null], [{ version: '1.0.0', files: {} }, null], [{ version: '../../evil' }, null],
+    [{ files: {} }, '新版本的信息不完整，请到下载页看看'], [{ info: { sha256: 'x' } }, '新版本的信息不完整，请到下载页看看'],
+  ]) {
     const { url } = await github(t, over);
     const { updater, installs } = setup(t, url);
     await updater.check();
     await updater.apply();
-    assert.deepEqual([updater.state.latest, updater.state.error, installs.length], [null, null, 0]);
+    assert.deepEqual([updater.state.latest, updater.state.error, installs.length], [null, reason, 0]);
   }
 });
 
-test('内容被换、变长、变短、缺校验值、地址不对，都不会安装', async (t) => {
+test('内容被换、变长、变短、一直跳转，都不会安装', async (t) => {
   const changed = Buffer.from(body);
   changed[1000] ^= 1;
   for (const [over, reason] of [
     [{ file: changed }, /不一致/],
     [{ file: Buffer.concat([body, body]) }, /不一致/],
     [{ file: body.subarray(0, 1000) }, /不一致/],
-    [{ asset: { digest: null } }, /校验值/],
-    [{ asset: { browser_download_url: 'http://example.test/app.exe' } }, /地址不对/],
-    [{ moved: `/${REPO}/releases/download/again` }, /跳转/],
+    [{ moved: `/${REPO}/releases/download/v1.2.0/app-1.2.0.exe` }, /跳转/],
   ]) {
     const { url } = await github(t, over);
     const { updater, installs, dir } = setup(t, url);
@@ -136,7 +133,7 @@ test('没装成会说明原因，可以再试', async (t) => {
 });
 
 test('连不上时，自动检查不出声，手动检查才说原因', async (t) => {
-  const { url } = await github(t, { status: 403 });
+  const { url } = await github(t, { status: 429 });
   const { updater } = setup(t, url);
   await updater.check({ quiet: true });
   assert.equal(updater.state.error, null);
@@ -152,11 +149,11 @@ test('从源码运行只提醒，不下载', async (t) => {
   const { updater } = setup(t, url, { install: null });
   await updater.check();
   await updater.apply();
-  assert.deepEqual([updater.state.latest, updater.state.canInstall, seen.length], ['1.2.0', false, 1]);
+  assert.deepEqual([updater.state.latest, updater.state.canInstall, seen.length], ['1.2.0', false, 2]);
 });
 
 test('开着系统代理时，检查和下载都走代理', async (t) => {
-  const { url } = await github(t, { site: 'http://github.test' });
+  const { url } = await github(t);
   const seen = [];
   const relay = await listen(t, (req, res) => {
     seen.push(req.url);
@@ -169,7 +166,7 @@ test('开着系统代理时，检查和下载都走代理', async (t) => {
   await updater.apply();
   assert.equal(updater.state.error, null);
   assert.ok(installs[0].equals(body));
-  assert.equal(seen.length, 3, '接口、下载、跳转后的地址');
+  assert.equal(seen.length, 4, '更新信息和安装包，各跳转一次');
   assert.ok(seen.every((u) => u.startsWith('http://github.test/')));
 });
 

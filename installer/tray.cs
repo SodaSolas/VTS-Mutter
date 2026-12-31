@@ -163,7 +163,16 @@ static class Tray
             server.BeginOutputReadLine();
             server.BeginErrorReadLine();
             icon.Visible = true;
+
+            // 安装和卸载程序用这个文件请插件退出，见 setup.iss 的 AskToQuit
+            string flag = Path.Combine(root, "data", "quit");
+            Action clear = delegate { try { File.Delete(flag); } catch (Exception) { } };
+            clear();
+            var watch = new System.Windows.Forms.Timer { Interval = 300 };
+            watch.Tick += delegate { if (File.Exists(flag)) { clear(); quitting = true; Application.Exit(); } };
+            watch.Start();
             Application.Run();
+            watch.Stop();
             icon.Visible = false;
 
             if (!server.HasExited)

@@ -1,10 +1,12 @@
 // 打安装包：npm run setup。需要 Inno Setup 6。包里的 Node.js 就是运行这个脚本的那一份。
+// 发布时 dist 里的安装包和 update.json 要一起上传，标签是 v 加版本号。
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildHelper } from '../lib/capture.mjs';
+import { writeUpdateJson } from './write-update-json.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.join(here, '..');
@@ -28,12 +30,14 @@ try {
   execFileSync(csc, ['/nologo', '/utf8output', '/codepage:65001', '/optimize', '/target:winexe', '/platform:x64', '/r:System.Windows.Forms.dll', '/r:System.Drawing.dll',
     `/win32icon:${path.join(stage, 'public', 'favicon.ico')}`, `/out:${path.join(stage, 'VTS-Mutter.exe')}`, 'tray.cs'], { cwd: tmp, stdio: 'inherit' });
 
+  for (const name of fs.readdirSync(here).filter((f) => /\.(png|isl)$/.test(f))) fs.copyFileSync(path.join(here, name), path.join(tmp, name));
   fs.writeFileSync(path.join(tmp, 'setup.iss'), `\ufeff${fs.readFileSync(path.join(here, 'setup.iss'), 'utf8')}`); // 有 BOM 才按 UTF-8 读
   execFileSync(iscc, ['/Qp', `/DVersion=${version}`, `/DStage=${stage}`, `/DOut=${tmp}`, 'setup.iss'], { cwd: tmp, stdio: 'inherit' });
   const name = `VTS-Mutter-Setup-${version}.exe`;
   fs.mkdirSync(path.join(root, 'dist'), { recursive: true });
   fs.copyFileSync(path.join(tmp, name), path.join(root, 'dist', name));
-  console.log(`dist/${name}  ${(fs.statSync(path.join(root, 'dist', name)).size / 1048576).toFixed(1)} MB，带 Node.js ${process.version}`);
+  writeUpdateJson(path.join(root, 'dist', 'update.json'), version, { [name]: path.join(root, 'dist', name) });
+  console.log(`dist/${name}  ${(fs.statSync(path.join(root, 'dist', name)).size / 1048576).toFixed(1)} MB，带 Node.js ${process.version}，还有 dist/update.json`);
 } finally {
   fs.rmSync(tmp, { recursive: true, force: true });
 }
