@@ -30,8 +30,8 @@ VTube Studio 插件。听某个应用或麦克风里的人声，让模型跟着�
 ## 限制
 
 - 主要为说话设计。和弦、鼓点、键盘声一般不会让嘴动，但单独的乐器旋律有时会被当成人声，带伴奏的歌效果会打折。
-- b、p、m 多数时候认不出来，这时嘴只会收小，不一定闭紧。
-- 单独拖长的“鱼”容易认成“衣”，“鹅”容易认成“喔”；连着说话时好得多。
+- b、p、m 有一部分认不出来，这时嘴只会收小，不一定闭紧。
+- 单独拖长的“鹅”“屋”容易认成“喔”，连着说话时好一些。
 - 几个人同时说话时分不出是谁。
 - 有些应用由另一个应用启动，又没有自己的窗口，这时会算在启动它的那个应用名下。
 - 和别的插件同时写嘴部参数时，VTube Studio 只认先写的那个，界面上会提示。
@@ -47,7 +47,7 @@ VTube Studio 插件。听某个应用或麦克风里的人声，让模型跟着�
 
 `native/capture.cs` 抓声音，首次启动时用 Windows 自带的编译器编译。`lib/voice.mjs` 用 [Silero VAD](https://github.com/snakers4/silero-vad) 判断有没有人在说话，`lib/analyzer.mjs` 算出频谱和音高，`lib/lips.mjs` 用一个小网络判断嘴在发哪个韵母，`lib/mouth.mjs` 把结果变成嘴的动作，`lib/runtime.mjs` 把它们和 VTube Studio 接起来。`public/mouth.js` 画界面上的那张嘴，只影响显示。
 
-`lib/lips.bin` 是这个网络的参数，用 [FLEURS](https://huggingface.co/datasets/google/fleurs) 的中文真人朗读录音（CC BY 4.0，Google）训练：约 2 小时训练，另外 52 分钟、句子不重复的录音考试。连着说话时韵母认对约八成，之前用共振峰算法约四成。每个音的起止时间是自动对齐的，不是人工标的，所以这个成绩本身也有误差。
+`lib/lips.bin` 是这个网络的参数，用 [FLEURS](https://huggingface.co/datasets/google/fleurs) 的中文真人朗读录音（CC BY 4.0，Google）训练，约 7 小时。拿没参与训练的句子考，连着说话时韵母认对 74%～78%。考题里的人和录音设备可能在训练里出现过，换成陌生的人和麦克风会低一些。每个音的起止时间是自动对齐的，不是人工标的，所以成绩本身也有误差。
 
 `vendor/` 里的模型和运行库都是 MIT 许可，见 `vendor/LICENSES.txt`。
 
