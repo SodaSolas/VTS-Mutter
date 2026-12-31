@@ -85,6 +85,18 @@ test('嘴部参数被别的插件占用时说明原因，对方放开后恢复',
   await until(() => app.runtime.problem === '' && mock.value('MouthOpen') > 0.6, '恢复');
 });
 
+test('声音断开会写进日志和每秒的表格，连着断只记一条', async (t) => {
+  const { app, base, put } = await setup(t, silence(1));
+  await put(SONG);
+  for (const ms of [40, 0, 90]) app.runtime.capture.emit('gap', ms);
+  const text = await (await fetch(`${base}/api/log`)).text();
+  assert.equal(text.match(/ audio-gap /g).length, 1);
+  assert.match(text, / audio-gap 40ms\n/);
+  const rows = text.split('==== last two minutes ====\n')[1].split('\n\n')[0].split('\n').map((l) => l.split('\t'));
+  assert.equal(rows[0].at(-1), 'gaps');
+  assert.equal(rows.slice(1).reduce((sum, r) => sum + Number(r.at(-1)), 0), 3);
+});
+
 test('VTube Studio 重启后自动重连，不重复要授权', async (t) => {
   const { mock, app, put } = await setup(t, vowel('a', { seconds: 2 }));
   await put(SONG);

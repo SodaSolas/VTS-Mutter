@@ -1,6 +1,6 @@
 {
   "name": "vts-mutter",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "VTube Studio 插件：听某个应用或麦克风里的人声，让模型对口型",
   "author": "Saisaki (https://github.com/SodaSolas)",
   "private": true,

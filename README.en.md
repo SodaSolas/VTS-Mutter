@@ -53,7 +53,7 @@ Only one personal calibration is kept, and a new one replaces it only when you c
 
 ## If something goes wrong
 
-At the bottom of the page, click **Export log** and send the text file to the author, or post it in [Issues](https://github.com/SodaSolas/VTS-Mutter/issues) (which are public). It contains your Windows version, microphone names, the app you chose, model name, settings, and the volume and mouth shape for each of the last 120 seconds. Audio, window titles, your authorization token and your Windows user name are left out, and the plugin never uploads the log itself. If the page won't open, the log is in `data/log.txt` in the install folder.
+At the bottom of the page, click **Export log** and send the text file to the author, or post it in [Issues](https://github.com/SodaSolas/VTS-Mutter/issues) (which are public). It contains your Windows version, microphone names, the app you chose, model name, settings, the volume and mouth shape for each of the last 120 seconds, and the times when Windows reported a break in the sound (`audio-gap`). Audio, window titles, your authorization token and your Windows user name are left out, and the plugin never uploads the log itself. If the page won't open, the log is in `data/log.txt` in the install folder.
 
 ## Limitations
 

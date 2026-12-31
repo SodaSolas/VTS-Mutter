@@ -6,6 +6,7 @@
 //   capture mic [设备 id]     抓麦克风，不填用默认设备
 //
 // 抓到的声音写到标准输出：16000 Hz、双声道、32 位浮点。开始后在标准错误写一行 ready。
+// 之后系统每报告一次声音断开，就写一行 gap <大约缺了几毫秒>，算不出缺多少时写 0。
 // 标准输入关闭（父进程退出）时自动结束；目标应用退出时以代码 3 结束。
 using System;
 using System.Collections.Generic;
@@ -243,6 +244,9 @@ static class Program {
     byte[] buffer = new byte[Rate * FrameBytes];
     Check(client.Start());
     Console.Error.WriteLine("ready");
+    bool first = true;  // 刚开始的第一包总是带着断开标记，不算
+    bool marked = false; // 上一包有断开标记，但还不知道缺了多少
+    ulong expected = 0; // 声音没断的话，下一包该从什么时候开始，单位 100 纳秒
     while (true) {
       ready.WaitOne(200);
       if (target != IntPtr.Zero && WaitForSingleObject(target, 0) == 0) return 3;
@@ -256,6 +260,16 @@ static class Program {
         if ((state & 2) != 0) Array.Clear(buffer, 0, bytes); else Marshal.Copy(data, buffer, 0, bytes);
         Check(capture.ReleaseBuffer(frames));
         output.Write(buffer, 0, bytes);
+        bool timed = (state & 4) == 0 && time != 0;
+        ulong lost = timed && expected != 0 && time > expected ? (time - expected + 5000) / 10000 : 0;
+        // 抓应用和全机声音时系统从不标记断开，只能看时间有没有跳；麦克风的时间会抖，以标记为准
+        bool broken = !first && ((state & 1) != 0 || (loopback && lost >= 5));
+        // 断一次常常连着标记两包，后一包才看得出缺多少，合成一次报告
+        if (broken && lost > 0) Console.Error.WriteLine("gap " + lost.ToString(CultureInfo.InvariantCulture));
+        else if (marked) Console.Error.WriteLine("gap 0");
+        marked = broken && lost == 0;
+        first = false;
+        expected = timed ? time + (ulong)frames * 10000000 / Rate : 0;
         Check(capture.GetNextPacketSize(out packet));
       }
       output.Flush();

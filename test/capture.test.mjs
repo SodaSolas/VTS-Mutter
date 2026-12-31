@@ -46,6 +46,26 @@ test('编译、列出来源、抓全机声音、换来源、停止', windows, as
   assert.equal(frames, 0);
 });
 
+test('声音中间断了会报告，正常时不报', windows, async (t) => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'mutter-exe-'));
+  const child = spawn(await buildHelper(dir), ['system'], { stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true });
+  const exited = new Promise((r) => { child.on('exit', r); });
+  t.after(async () => { child.kill(); await exited; await fs.rm(dir, { recursive: true, force: true }); });
+  let said = '';
+  child.stderr.setEncoding('utf8').on('data', (text) => { said += text; });
+  child.stdout.resume();
+  await wait(1500);
+  if (process.env.GITHUB_ACTIONS && child.exitCode) { t.skip('这台机器没有声卡'); return; }
+  assert.equal(said.trim(), 'ready');
+  // 不读它的输出，管道塞满后它来不及取声音，系统就会丢掉一段
+  child.stdout.pause();
+  await wait(3000);
+  child.stdout.resume();
+  await wait(500);
+  const gaps = [...said.matchAll(/^gap (\d+)\r?$/gm)].map((m) => Number(m[1]));
+  assert.ok(gaps.some((ms) => ms > 100 && ms < 3500), said);
+});
+
 test('父进程不在了，小程序自己退出', windows, async (t) => {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'mutter-exe-'));
   t.after(() => fs.rm(dir, { recursive: true, force: true }));

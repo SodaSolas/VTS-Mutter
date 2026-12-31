@@ -53,7 +53,7 @@ VTube Studio 插件。听某个应用或麦克风里的人声，让模型跟着�
 
 ## 出了问题
 
-在页面底部点“导出日志”，把得到的文本文件发给作者，或贴到 [Issues](https://github.com/SodaSolas/VTS-Mutter/issues)（Issues 是公开的）。里面有系统版本、麦克风名称、所选的应用、模型名、设置，以及最近两分钟每秒的音量和口型。录音、窗口标题、授权令牌和 Windows 用户名不会写进去，插件也不会自己上传。界面打不开时，日志在安装目录的 `data/log.txt`。
+在页面底部点“导出日志”，把得到的文本文件发给作者，或贴到 [Issues](https://github.com/SodaSolas/VTS-Mutter/issues)（Issues 是公开的）。里面有系统版本、麦克风名称、所选的应用、模型名、设置，最近两分钟每秒的音量和口型，以及系统报告声音断开的时间（`audio-gap`）。录音、窗口标题、授权令牌和 Windows 用户名不会写进去，插件也不会自己上传。界面打不开时，日志在安装目录的 `data/log.txt`。
 
 ## 限制
 
