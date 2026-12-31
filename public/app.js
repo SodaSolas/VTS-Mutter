@@ -1,11 +1,13 @@
 const $ = (id) => document.getElementById(id);
 const SPAN_MS = 8000;
 const SOURCES_EVERY_MS = 3000;
+const HEARD_FOR_MS = 10000; // “有声音”至少留这么久，免得在字句之间一闪一闪
 const REST = { open: 0, smile: 0.5, weight: 0, speaking: false };
 
 let config = null;
 let state = { conn: 'connecting', model: '', problem: '', capture: { state: 'idle', detail: '' } };
 let sources = null;
+const heardAt = new Map();   // pid → 上次有声音的时间
 let live = REST;
 let liveAt = 0;
 let serverGone = false;
@@ -57,7 +59,7 @@ function renderSources() {
   const s = config.source;
   const chosen = chosenApp();
   const appRow = (a) => ({
-    key: a.pid, name: a.name, detail: a.title && a.title !== a.name ? a.title : '', note: a.peak > 0.001 ? '有声音' : '',
+    key: a.pid, name: a.name, detail: a.title && a.title !== a.name ? a.title : '', note: performance.now() - (heardAt.get(a.pid) ?? -Infinity) < HEARD_FOR_MS ? '有声音' : '',
     checked: a === chosen, value: { kind: 'app', exe: a.exe, name: a.name, title: a.title },
   });
   const order = (a, b) => a.name.localeCompare(b.name, 'zh') || a.pid - b.pid; // 不按音量排，免得列表跳来跳去
@@ -88,6 +90,7 @@ async function refreshSources() {
   if (!document.hidden && !serverGone) {
     try {
       sources = await call('GET', '/api/sources');
+      for (const a of sources.apps) if (a.peak > 0.001) heardAt.set(a.pid, performance.now());
       renderSources();
     } catch (err) {
       if (!sources) toast(`没能列出应用：${err.message}`);
@@ -120,8 +123,8 @@ function render() {
   else if (c.state === 'error') hint = `抓不到声音：${c.detail}`;
   else if (c.state === 'waiting') hint = '这个应用没有打开，打开后会自动接上';
   else if (state.problem) hint = state.problem;
-  else if (!config.enabled) { hint = '已暂停，嘴由面捕控制'; bad = false; }
-  else { hint = live.speaking ? '正在说话' : '没有人声，嘴由面捕控制'; bad = false; }
+  else if (!config.enabled) { hint = '已暂停，不控制嘴'; bad = false; }
+  else { hint = live.speaking ? '正在说话' : '没有人声，不控制嘴'; bad = false; }
   $('hint').textContent = hint;
   $('hint').className = bad ? 'bad' : '';
   $('enabled').textContent = config.enabled ? '暂停' : '继续';

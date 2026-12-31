@@ -58,9 +58,26 @@ test('轻声和大声说话，嘴张得差不多大', () => {
 });
 
 test('词间停顿不松手，说完后松手', () => {
-  const m = mouthOf(join(vowel('a'), silence(0.2), vowel('o'), silence(1)));
-  assert.ok(Math.min(...m.slice(12, 95).map((x) => x.weight)) === 1);
+  const m = mouthOf(join(vowel('a'), silence(0.4), vowel('o'), silence(1.5)));
+  assert.ok(Math.min(...m.slice(12, 118).map((x) => x.weight)) === 1);
   assert.equal(m.at(-1).weight, 0);
+});
+
+/** 嘴在短时间内来回拉扯的总路程，张合各一次约为 2 */
+const travel = (list) => list.reduce((s, x, k) => s + (k ? Math.abs(shown(x) - shown(list[k - 1])) : 0), 0);
+
+test('人声判断一闪一闪时，嘴不跟着抽', () => {
+  const vowels = { a: 1, i: 0, u: 0, e: 0, o: 0, v: 0, ie: 0 };
+  const mouth = new Mouth();
+  // 音量不变，每 100 毫秒有 40 毫秒认不出人声：嗓音沙哑或伴奏干扰时就是这样
+  const m = Array.from({ length: 200 }, (_, i) => mouth.update({ db: -20 + (i % 3), voice: i % 10 < 6 ? 1 : 0, vowels }));
+  assert.ok(Math.min(...m.slice(30).map(shown)) > 0.7);
+  assert.ok(travel(m) < 1.5, `路程 ${travel(m).toFixed(2)}`);
+});
+
+test('字与字之间真的闭嘴时，嘴要跟着闭', () => {
+  const m = mouthOf(join(...Array(4).fill([vowel('a', { seconds: 0.2 }), silence(0.1)]).flat())).slice(30);
+  assert.ok(Math.min(...m.slice(0, 80).map(shown)) < 0.45 && Math.max(...m.map(shown)) > 0.75);
 });
 
 test('开口延迟在 80 毫秒以内', () => {

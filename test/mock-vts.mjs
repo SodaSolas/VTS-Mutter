@@ -50,6 +50,7 @@ class ApiError extends Error {
 export class MockVts {
   tokens = new Set();
   deny = false;
+  face = true;
   /** 这些参数假装正被另一个插件控制 */
   taken = new Set();
   model = { modelLoaded: true, modelID: 'a'.repeat(32), modelName: '测试模型' };
@@ -138,6 +139,7 @@ export class MockVts {
 
     switch (type) {
       case 'CurrentModelRequest': return this.model;
+      case 'FaceFoundRequest': return { found: this.face };
       case 'InjectParameterDataRequest':
         for (const p of d.parameterValues) {
           if (!(p.id in DEFAULTS)) throw new ApiError(453, `Parameter ${p.id} not found`);

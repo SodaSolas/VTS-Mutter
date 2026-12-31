@@ -15,8 +15,9 @@ async function until(check, what, ms = 4000) {
 }
 const APPS = [{ pid: 1, exe: 'song.exe', name: '播放器', title: '歌', audio: true, peak: 0.1 }];
 
-async function setup(t, sound) {
+async function setup(t, sound, { face = true } = {}) {
   const mock = await new MockVts().listen(0);
+  mock.face = face;
   const dataDir = await fs.mkdtemp(path.join(os.tmpdir(), 'mutter-test-'));
   const app = await createApp({ dataDir, httpPort: 0, vtsPort: mock.port, capture: await fakeCapture(sound, APPS) });
   t.after(async () => { await app.close(); mock.close(); await fs.rm(dataDir, { recursive: true, force: true }); });
@@ -38,6 +39,21 @@ test('选好应用后嘴跟着动，说完把嘴还给面捕', async (t) => {
   const sent = mock.calls.length;
   await wait(400);
   assert.ok(mock.calls.length <= sent + 1, '没人说话时不该继续发送');
+});
+
+test('没有面捕时，嘴角从自然位置开始，也回到自然位置', async (t) => {
+  const { mock, put } = await setup(t, join(silence(0.3), vowel('a', { seconds: 0.6 }), silence(4)), { face: false });
+  mock.tracking.MouthSmile = 0; // 没有面捕时真实的 VTube Studio 就是 0
+  await put(SONG);
+  await until(() => mock.value('MouthOpen') > 0.6, '张嘴');
+  await wait(1600);
+  const sent = mock.of('InjectParameterDataRequest').map((d) => Object.fromEntries(d.parameterValues.map((p) => [p.id, p])));
+  assert.ok(sent.every((p) => p.MouthSmile.weight === 1 && p.MouthSmile.value > 0.35), '嘴角被拽低了');
+  assert.ok(sent[0].MouthOpen.value < 0.2, '一上来就张大了');
+  assert.deepEqual([sent.at(-1).MouthOpen.value, sent.at(-1).MouthSmile.value], [0, 0.42]);
+  const count = mock.calls.length;
+  await wait(300);
+  assert.equal(mock.calls.length, count, '说完后应停止发送');
 });
 
 test('暂停后立刻松手，继续后恢复', async (t) => {
