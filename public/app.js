@@ -1,4 +1,5 @@
 import { createMouth } from './mouth.js';
+import { createGuide } from './guide.js';
 
 const $ = (id) => document.getElementById(id);
 const SPAN_MS = 8000;
@@ -135,6 +136,7 @@ function render() {
 const SLIDERS = {
   strength: (v) => `${Math.round(v * 100)}%`,
   round: (v) => `${Math.round(v * 100)}%`,
+  calibration: (v) => v ? `${Math.round(v * 100)}%` : '关闭',
   gate: (v) => `${v} 分贝以下`,
 };
 function renderControls() {
@@ -191,11 +193,13 @@ function frame(now) {
 requestAnimationFrame(frame);
 
 // ---------- 服务端推送 ----------
+const guide = createGuide(call);
 const stream = new EventSource('/api/stream');
 const on = (event, fn) => stream.addEventListener(event, (e) => fn(JSON.parse(e.data)));
-on('config', (c) => { config = c; renderSources(); renderControls(); render(); });
-on('state', (s) => { state = s; render(); });
+on('config', (c) => { config = c; guide.configure(c); renderSources(); renderControls(); render(); });
+on('state', (s) => { state = s; guide.state(s); render(); });
 on('live', (l) => {
+  guide.live(l);
   const changed = l.speaking !== live.speaking;
   live = l;
   liveAt = performance.now();

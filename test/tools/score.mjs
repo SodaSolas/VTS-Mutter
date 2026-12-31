@@ -6,7 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Analyzer } from '../../lib/analyzer.mjs';
-import { VOWELS } from '../../lib/lips.mjs';
+import { VOWELS, calibrateVowels } from '../../lib/lips.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'mutter-score-'));
@@ -28,24 +28,46 @@ try {
   const items = JSON.parse(fs.readFileSync(path.join(here, 'voice-samples.json'), 'utf8')).filter((i) => i.vowel);
   const voices = [...new Set(fs.readdirSync(wav).map((f) => f.split('-')[0]))];
   if (!voices.length) console.log('没有中文语音，请在 Windows 的语音设置里添加。');
-  const total = [0, 0];
-  for (const voice of voices) {
-    const score = [0, 0];
-    const wrong = [];
-    for (const item of items) {
-      const all = [];
-      new Analyzer().push(load(path.join(wav, `${voice}-${item.id}.wav`)), (f) => all.push(f));
-      const loudest = Math.max(...all.map((f) => f.db));
-      const voiced = all.filter((f) => f.db > loudest - 12 && f.voice > 0.5);
-      const steady = voiced.slice(Math.floor(voiced.length * 0.3), Math.floor(voiced.length * 0.95)); // 去掉声母和收尾
-      const right = steady.filter((f) => VOWELS.every((v) => f.vowels[v] <= f.vowels[item.vowel])).length;
-      score[0] += right; score[1] += steady.length;
-      if (right < steady.length * 0.7) wrong.push(item.text[0]);
+  const counter = () => ({ frames: 0, base: 0, tuned: 0 });
+  const add = (target, part) => {
+    for (const key of Object.keys(target)) target[key] += part[key];
+  };
+  const format = ({ frames, base, tuned }) => frames
+    ? [(100 * base / frames).toFixed(1), (100 * tuned / frames).toFixed(1)].join('% → ') + '%  (' + frames + ' 帧)'
+    : '没有有效帧';
+  console.log('按相同帧比较韵母校准关闭 → 100%');
+  for (const heldOut of [false, true]) {
+    const total = counter();
+    const classes = Object.fromEntries(VOWELS.map((v) => [v, counter()]));
+    console.log(heldOut ? '留出单字' : '原有单字');
+    for (const voice of voices) {
+      const score = counter();
+      const wrong = [];
+      for (const item of items.filter((i) => Boolean(i.heldOut) === heldOut)) {
+        const all = [];
+        new Analyzer().push(load(path.join(wav, voice + '-' + item.id + '.wav')), (f) => all.push(f));
+        const loudest = Math.max(...all.map((f) => f.db));
+        const voiced = all.filter((f) => f.db > loudest - 12 && f.voice > 0.5);
+        const steady = voiced.slice(Math.floor(voiced.length * 0.3), Math.floor(voiced.length * 0.95));
+        const right = (p) => VOWELS.every((v) => p[v] <= p[item.vowel]);
+        const part = counter();
+        for (const { vowels } of steady) {
+          part.frames++;
+          part.base += Number(right(vowels));
+          part.tuned += Number(right(calibrateVowels(vowels, 1)));
+        }
+        add(classes[item.vowel], part);
+        add(score, part);
+        if (!part.frames || part.tuned < part.frames * 0.7) wrong.push(item.text[0]);
+      }
+      add(total, score);
+      console.log(voice, format(score), '校准后偏弱或无有效帧', wrong.join(' ') || '无');
     }
-    total[0] += score[0]; total[1] += score[1];
-    console.log(`${voice}  ${((score[0] / score[1]) * 100).toFixed(1)}%  较弱：${wrong.join(' ') || '无'}`);
+    if (total.frames) {
+      console.log('合计', format(total));
+      for (const v of VOWELS) console.log(' ', v, format(classes[v]));
+    }
   }
-  if (total[1]) console.log(`合计  ${((total[0] / total[1]) * 100).toFixed(1)}%，共 ${total[1]} 帧`);
 } finally {
   fs.rmSync(tmp, { recursive: true, force: true });
 }

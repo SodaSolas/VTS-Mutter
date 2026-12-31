@@ -70,3 +70,18 @@ figcaption { display: flex; justify-content: space-between; font-size: 13px; col
   .stage { grid-template-columns: minmax(0, 1fr); gap: 16px; }
   #mouth { max-width: 220px; justify-self: center; }
 }
+
+.profile, .guideActions { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 16px; }
+.profile { margin-bottom: 16px; }
+#profileNote, #guideDetail, #guideStatus, #progress { color: var(--soft); font-size: 14px; }
+#guide { width: min(500px, 94vw); padding: clamp(18px, 4vw, 32px); background: var(--bg); color: var(--ink); border: 1px solid var(--line); border-radius: 12px; }
+#guide::backdrop { background: rgb(20 16 18 / 48%); }
+#guideTitle { font-size: 23px; margin-bottom: 8px; }
+#inputSource { width: 100%; margin: 24px 0 8px; font: inherit; padding: 8px; color: inherit; background: var(--side); border: 1px solid var(--line); }
+#reading { text-align: center; padding: 20px 12px 12px; background: var(--side); margin-top: 20px; border-radius: 8px; }
+#phrase { font-size: clamp(22px, 5vw, 32px); margin: 8px 0; }
+#signal { width: 75%; height: 7px; accent-color: var(--ink); }
+#guideStatus { min-height: 3.2em; margin: 14px 0 16px; }
+#skip { margin-right: auto; }
+#advance { background: var(--ink); color: var(--bg); padding: 7px 14px; }
+#advance:disabled { opacity: 0.4; cursor: default; }

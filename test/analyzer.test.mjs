@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Analyzer } from '../lib/analyzer.mjs';
-import { VOWELS } from '../lib/lips.mjs';
+import { VOWELS, calibrateVowels } from '../lib/lips.mjs';
 import { Mouth, toParameters } from '../lib/mouth.mjs';
 import { beep, drums, hiss, join, mix, sideChords, silence, typing, vowel } from './synth.mjs';
 
@@ -18,6 +18,36 @@ function mouthOf(sound, settings = {}) {
 const average = (list, key) => list.reduce((s, x) => s + key(x), 0) / list.length;
 const shown = (m) => m.open * m.weight;
 const middle = (list) => list.slice(Math.floor(list.length * 0.3), Math.floor(list.length * 0.9));
+
+test('韵母校准默认不干预，开启后保持概率总和和其他韵母', () => {
+  for (const f of analyze(join(vowel('a'), vowel('o'), vowel('u'), vowel('e')))) {
+    const p = f.vowels;
+    assert.equal(calibrateVowels(p), p);
+    if (!p) continue;
+    for (const amount of [0.5, 1]) {
+      const q = calibrateVowels(p, amount);
+      assert.ok(VOWELS.every((v) => q[v] >= 0 && q[v] <= 1));
+      assert.ok(Math.abs(VOWELS.reduce((s, v) => s + q[v] - p[v], 0)) < 1e-8);
+      for (const key of ['i', 'v', 'ie']) assert.equal(q[key], p[key]);
+    }
+  }
+});
+
+test('校准可实时调整屋和鹅的口型，关闭后回到原始分布', () => {
+  for (const key of ['u', 'e']) {
+    const mouth = new Mouth();
+    const vowels = Object.fromEntries(VOWELS.map((v) => [v, v === key ? 0.45 : v === 'o' ? 0.55 : 0]));
+    const run = (calibration) => {
+      mouth.settings.calibration = calibration;
+      return Array.from({ length: 50 }, () => mouth.update({ voice: 1, db: -20, vowels })).at(-1);
+    };
+    const base = run(0);
+    const tuned = run(1);
+    assert.ok(base.vowels.o > base.vowels[key] && tuned.vowels.o < tuned.vowels[key]);
+    assert.ok(Math.abs(run(0).vowels.o - base.vowels.o) < 1e-5);
+    assert.equal(vowels.o, 0.55);
+  }
+});
 
 // 韵母认得准不准要用真人的声音量，见 README 里的 npm run score；这里只查不该随外部条件变的东西
 test('男声女声的 a 都认得出，判为人声', () => {
@@ -204,4 +234,21 @@ test('快速交替发啊和衣时下巴能收小，也能重新张开', () => {
     assert.ok(say('i', 10).open < 0.6);
     assert.ok(say('a', 10).open > 0.72);
   }
+});
+
+test('个人拟合只接受验证组有改善的参数，拒绝样本不足和无区分度的跟读', async () => {
+  const { fitProfile, prompts, applyBias } = await import('../public/profile.js');
+  assert.deepEqual(prompts.map(([k]) => k).sort(), [...VOWELS].sort());
+  const make = (fn) => Object.fromEntries(VOWELS.map((k) => [k, Array.from({ length: 10 }, () =>
+    Object.fromEntries(VOWELS.map((j) => [j, fn(k, j)])))]));
+  const clear = make((k, j) => Number(j === k));
+  const shifted = make((k, j) => k === 'u' ? (j === 'o' ? 0.6 : j === 'u' ? 0.4 : 0) : Number(j === k));
+  const wrong = make((k, j) => Number(j === 'a'));
+  assert.equal(fitProfile({}, clear), null);
+  assert.equal(fitProfile(clear, clear).bias, null);
+  assert.equal(fitProfile(shifted, wrong).bias, null);
+  const result = fitProfile(shifted, shifted);
+  assert.ok(result.after > result.before);
+  const q = applyBias(shifted.u[0], result.bias);
+  assert.ok(q.u > q.o && Math.abs(q.u + q.o - 1) < 1e-8);
 });

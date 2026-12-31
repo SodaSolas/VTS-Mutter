@@ -97,7 +97,10 @@ test('VTube Studio 重启后自动重连，不重复要授权', async (t) => {
 
 test('设置会保存，不合法的值会被纠正', async (t) => {
   const { put, dataDir } = await setup(t, silence(1));
-  const saved = await (await put({ ...SONG, strength: 99, round: 'x', gate: -300 })).json();
+  assert.equal(sanitizeConfig({}).calibration, 0);
+  assert.equal(sanitizeConfig({ calibration: 3 }).calibration, 1);
+  const saved = await (await put({ ...SONG, strength: 99, round: 'x', gate: -300, calibration: 0.65 })).json();
+  assert.equal(saved.calibration, 0.65);
   assert.deepEqual([saved.strength, saved.round, saved.gate], [2, 0.6, -80]);
   assert.deepEqual(JSON.parse(await fs.readFile(path.join(dataDir, 'config.json'), 'utf8')), saved);
   assert.equal(sanitizeConfig({ source: { kind: 'app' } }).source, null);
@@ -122,4 +125,23 @@ test('断流后先到的静音帧不能重新张嘴，下一句仍能接上', as
   assert.equal(app.runtime.live.weight, 0);
   capture.use(SONG.source);
   await until(() => mock.value('MouthOpen') > 0.6, '重新说话');
+});
+
+test('个人校准按音源保存，只保留有效参数，可停用和删除', async (t) => {
+  const { put, dataDir } = await setup(t, silence(1));
+  const { sourceKey, prompts } = await import('../public/profile.js');
+  const bias = Object.fromEntries(prompts.map(([v]) => [v, v === 'u' ? 0.5 : 0]));
+  const key = sourceKey(SONG.source);
+  assert.equal(key, sourceKey({ kind: 'app', exe: 'SONG.EXE' }));
+  assert.notEqual(key, sourceKey({ kind: 'mic', id: 'song.exe' }));
+  assert.equal(sanitizeConfig({}).guided, false);
+  assert.equal(sanitizeConfig({ profile: { key, bias: { ...bias, u: 10 } } }).profile, null);
+  const saved = await (await put({ guided: true, profile: { key, bias, samples: [1] } })).json();
+  assert.deepEqual(saved.profile, { key, bias, enabled: true });
+  const off = await (await put({ profile: { key, bias, enabled: false } })).json();
+  assert.equal(off.profile.enabled, false);
+  await put({ profile: null });
+  const disk = JSON.parse(await fs.readFile(path.join(dataDir, 'config.json'), 'utf8'));
+  assert.equal(disk.profile, null);
+  assert.equal(disk.guided, true);
 });

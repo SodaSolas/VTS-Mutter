@@ -25,9 +25,16 @@
       <figcaption><span>8 秒前</span><span>嘴张开的幅度</span><span>现在</span></figcaption>
     </figure>
   </section>
+  <div class="profile">
+    <button id="calibrate">个人发音校准</button>
+    <label id="profileSwitch" hidden><input id="useProfile" type="checkbox"> 使用个人校准</label>
+    <span id="profileNote"></span>
+    <button id="forget" class="text" hidden>删除校准</button>
+  </div>
   <section class="tune">
     <label><span>张嘴幅度</span><input id="strength" type="range" min="0.3" max="2" step="0.05"><output></output></label>
     <label><span>嘴角变化</span><input id="round" type="range" min="0" max="1" step="0.05"><output></output></label>
+    <label title="屋、鹅常被认成喔时调高。喔的口型不准时调低。"><span>韵母校准</span><input id="calibration" type="range" min="0" max="1" step="0.05"><output></output></label>
     <label><span>忽略小声</span><input id="gate" type="range" min="-80" max="-20" step="1"><output></output></label>
   </section>
   <p class="foot">
@@ -35,6 +42,22 @@
     <label>VTube Studio 端口 <input id="port" type="number" min="1" max="65535"></label>
   </p>
 </main>
+<dialog id="guide" aria-labelledby="guideTitle" aria-describedby="guideDetail">
+  <h2 id="guideTitle"></h2>
+  <p id="guideDetail"></p>
+  <select id="inputSource" aria-label="校准音源"></select>
+  <div id="reading" hidden>
+    <small id="progress"></small>
+    <p id="phrase" aria-live="polite"></p>
+    <progress id="signal" aria-label="有效人声样本" max="8" value="0"></progress>
+  </div>
+  <p id="guideStatus" role="status"></p>
+  <div class="guideActions">
+    <button id="skip" class="text"></button>
+    <button id="repeat"></button>
+    <button id="advance"></button>
+  </div>
+</dialog>
 <div id="toast" role="alert" hidden></div>
 <script type="module" src="/app.js"></script>
 </body>
