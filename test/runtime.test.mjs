@@ -101,6 +101,9 @@ test('设置会保存，不合法的值会被纠正', async (t) => {
   assert.equal(sanitizeConfig({ calibration: 3 }).calibration, 1);
   const saved = await (await put({ ...SONG, strength: 99, round: 'x', gate: -300, calibration: 0.65 })).json();
   assert.equal(saved.calibration, 0.65);
+  assert.equal(saved.pace, 'steady');
+  assert.equal((await (await put({ pace: 'quick' })).json()).pace, 'quick');
+  assert.equal((await (await put({ pace: 'x' })).json()).pace, 'steady');
   assert.deepEqual([saved.strength, saved.round, saved.gate], [2, 0.6, -80]);
   assert.deepEqual(JSON.parse(await fs.readFile(path.join(dataDir, 'config.json'), 'utf8')), saved);
   assert.equal(sanitizeConfig({ source: { kind: 'app' } }).source, null);

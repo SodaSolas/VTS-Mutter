@@ -10,6 +10,9 @@ import { Capture, SAMPLE_RATE, buildHelper, matchApp } from '../lib/capture.mjs'
 const wait = (ms) => new Promise((r) => { setTimeout(r, ms); });
 const windows = { skip: process.platform !== 'win32' && '只能在 Windows 上运行' };
 
+// GitHub 的机器没有声卡，抓不了声音；自己的电脑上抓不到就是出错了
+const noSound = ({ state }) => Boolean(process.env.GITHUB_ACTIONS) && state === 'error';
+
 test('按标题、有声音、同名的顺序找回应用', () => {
   const app = (pid, title, audio, exe = 'a.exe') => ({ pid, title, audio, exe });
   const apps = [app(1, '别的', false), app(2, '听歌', true), app(3, '目标', false), app(4, '目标', true, 'b.exe')];
@@ -30,6 +33,7 @@ test('编译、列出来源、抓全机声音、换来源、停止', windows, as
   capture.on('audio', (f) => { frames += f.length / 2; });
   capture.use({ kind: 'system' });
   await wait(1500);
+  if (noSound(capture.state)) { t.skip('这台机器没有声卡'); return; }
   assert.equal(capture.state.state, 'capturing');
   assert.ok(frames > SAMPLE_RATE * 0.8, `只收到 ${frames} 帧`);
 
@@ -48,6 +52,7 @@ test('父进程不在了，小程序自己退出', windows, async (t) => {
   const child = spawn(await buildHelper(dir), ['system'], { stdio: ['pipe', 'ignore', 'ignore'], windowsHide: true });
   const exited = new Promise((r) => { child.on('exit', r); });
   await wait(800);
+  if (process.env.GITHUB_ACTIONS && child.exitCode) { t.skip('这台机器没有声卡'); return; }
   child.stdin.end();
   assert.equal(await Promise.race([exited, wait(3000).then(() => '没有退出')]), 0);
 });

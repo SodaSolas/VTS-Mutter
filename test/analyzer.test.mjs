@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Analyzer } from '../lib/analyzer.mjs';
 import { VOWELS, calibrateVowels } from '../lib/lips.mjs';
-import { Mouth, toParameters } from '../lib/mouth.mjs';
+import { Mouth, PACE, toParameters } from '../lib/mouth.mjs';
 import { beep, drums, hiss, join, mix, sideChords, silence, typing, vowel } from './synth.mjs';
 
 function analyze(sound) {
@@ -141,6 +141,26 @@ test('开口延迟在 100 毫秒以内', () => {
   const m = mouthOf(join(silence(0.5), vowel('a', { seconds: 0.5 })));
   const at = m.findIndex((x) => shown(x) > 0.2) * 10 - 500;
   assert.ok(at > 0 && at <= 100, `${at} 毫秒`);
+});
+
+test('更快：张嘴略早、合嘴早得多，杂音照样不张嘴，也不比“更稳”更抖', () => {
+  const quick = { pace: PACE.quick };
+  const sound = join(silence(0.5), vowel('a', { seconds: 0.5 }), silence(0.5));
+  const times = [PACE.steady, PACE.quick].map((pace) => {
+    const m = mouthOf(sound, { pace }).map(shown);
+    const top = Math.max(...m);
+    return [m.findIndex((x) => x > top * 0.8), m.findLastIndex((x) => x > top * 0.3)];
+  });
+  assert.ok(times[0][0] - times[1][0] >= 2, `张开 ${times}`); // 一帧 10 毫秒
+  assert.ok(times[0][1] - times[1][1] >= 6, `合上 ${times}`);
+  for (const make of [beep, hiss, typing, drums]) assert.equal(Math.max(...mouthOf(make(2), quick).map(shown)), 0, make.name);
+  const linked = mouthOf(syllables(0.18, 0.08, 8), quick).slice(60, 190).map(shown);
+  assert.ok(Math.min(...linked) > 0.1, '字与字之间闭死了');
+  const vowels = { a: 1, i: 0, u: 0, e: 0, o: 0, v: 0, ie: 0 };
+  const mouth = new Mouth();
+  mouth.settings.pace = PACE.quick;
+  const hoarse = Array.from({ length: 200 }, (_, i) => mouth.update({ db: -20 + (i % 3), voice: i % 10 < 6 ? 1 : 0, vowels }));
+  assert.ok(travel(hoarse) < 1.5, `路程 ${travel(hoarse).toFixed(2)}`);
 });
 
 test('低于设定音量的声音不理会', () => {

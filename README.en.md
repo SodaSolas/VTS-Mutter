@@ -33,13 +33,14 @@ When nobody is speaking, the plugin lets go and face tracking controls the mouth
 
 The mouth follows the rhythm of natural speech: it only narrows between syllables and closes at pauses.
 
-**When streaming or recording**, the mouth is slightly behind the sound, about 0.18 seconds when measured. In OBS, open Advanced Audio Properties and set that app's Sync Offset to about 150 ms to line them up.
+**When streaming or recording**, the mouth is slightly behind the sound, about 0.18 seconds when measured. In OBS, open Advanced Audio Properties and set that app's Sync Offset to about 150 ms to line them up. To keep the mouth closer to the sound, set **Mouth response** to **Faster** and take about 30 ms off the offset. The mouth parameters in VTube Studio's model settings have their own smoothing, and lowering it also reduces the delay.
 
 | Setting | What it does |
 | --- | --- |
 | Mouth opening | Makes the mouth open more or less overall. It adapts to volume by itself, so loudness doesn't matter |
 | Mouth corners | How far the mouth widens for "ee" and rounds for "oo". Turn it down if `MouthSmile` also drives smiling eyes or blush on your model and the expression is too strong |
 | Vowel calibration | Off by default. Turn it up if Chinese synthetic voices saying 屋, 书, 鹅 or 车 often get the mouth shape for 喔 (o). Turn it down if 喔 itself gets worse. It only adjusts the probabilities of vowels that are easily confused, with no retraining |
+| Mouth response | Steadier is the default. With Faster, the mouth closes about 0.08 seconds sooner, opens about 0.02 seconds sooner and runs about 0.03 seconds ahead of Steadier on average over long sentences, with choppier movement. It doesn't change how speech is detected |
 | Ignore quiet sound | Sounds below this volume are ignored |
 
 ## Personal calibration

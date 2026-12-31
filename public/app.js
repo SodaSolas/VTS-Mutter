@@ -150,6 +150,7 @@ function renderControls() {
     if (document.activeElement !== $(id)) $(id).value = config[id];
     $(id).nextElementSibling.textContent = format($(id).valueAsNumber);
   }
+  $('pace').value = config.pace;
   if (document.activeElement !== $('port')) $('port').value = config.port;
   $('check-updates').checked = config.checkUpdates;
 }
@@ -157,6 +158,7 @@ for (const [id, format] of Object.entries(SLIDERS)) {
   $(id).addEventListener('input', () => { $(id).nextElementSibling.textContent = format($(id).valueAsNumber); });
   $(id).addEventListener('change', () => save({ [id]: $(id).valueAsNumber }));
 }
+$('pace').addEventListener('change', () => save({ pace: $('pace').value }));
 $('port').addEventListener('change', () => save({ port: $('port').valueAsNumber }));
 $('enabled').addEventListener('click', () => save({ enabled: !config.enabled }));
 function download(blob, name) {
