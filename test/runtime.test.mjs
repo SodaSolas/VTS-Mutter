@@ -109,3 +109,17 @@ test('只接受本机页面的请求', async (t) => {
   assert.equal((await fetch(`${base}/`)).status, 200);
   assert.equal((await fetch(`${base}/api/sources`)).status, 200);
 });
+
+test('断流后先到的静音帧不能重新张嘴，下一句仍能接上', async (t) => {
+  const { mock, app, put } = await setup(t, vowel('a', { seconds: 2 }));
+  await put(SONG);
+  await until(() => mock.value('MouthOpen') > 0.6, '张嘴');
+  const capture = app.runtime.capture;
+  capture.stop();
+  await until(() => mock.injected.get('MouthOpen').weight === 0, '断流松手', 1000);
+  capture.emit('audio', silence(0.01));
+  assert.equal(app.runtime.live.open, 0);
+  assert.equal(app.runtime.live.weight, 0);
+  capture.use(SONG.source);
+  await until(() => mock.value('MouthOpen') > 0.6, '重新说话');
+});

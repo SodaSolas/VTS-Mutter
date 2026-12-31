@@ -32,3 +32,10 @@ test('换来源后不受之前的声音影响', async () => {
   detector.reset();
   assert.equal(detector.speech, false);
 });
+
+test('只在左侧或右侧说话时人声判断与居中一致', async () => {
+  const centered = await share(talk);
+  for (const side of [0, 1]) {
+    assert.equal(await share(talk.map((x, i) => i % 2 === side ? x : 0)), centered);
+  }
+});

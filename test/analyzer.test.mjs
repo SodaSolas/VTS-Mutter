@@ -134,3 +134,34 @@ test('写出的参数都在 0 到 1 之间，元音合计不超过 1', () => {
     assert.ok(p.VoiceA + p.VoiceI + p.VoiceU + p.VoiceE + p.VoiceO <= 1.0001);
   }
 });
+
+test('单边或明显偏声道的人声保留响度和口型', () => {
+  const sound = vowel('a');
+  const reference = average(middle(analyze(sound)), (f) => f.db);
+  for (const weak of [0, 1]) {
+    for (const gain of [0, 0.1, 0.25]) {
+      const panned = sound.map((x, i) => i % 2 === weak ? x * gain : x);
+      const db = average(middle(analyze(panned)), (f) => f.db);
+      assert.ok(Math.abs(db - reference) < 3, `声道 ${weak} 增益 ${gain}，偏差 ${db - reference} dB`);
+      assert.ok(average(middle(mouthOf(panned)), shown) > 0.5);
+    }
+  }
+});
+
+test('闭唇时元音跟着收住，再次开口时恢复', () => {
+  for (const v of VOWELS) {
+    const mouth = new Mouth();
+    const vowels = Object.fromEntries(VOWELS.map((key) => [key, Number(v === key)]));
+    const run = (closed, count) => {
+      let m;
+      for (let i = 0; i < count; i++) m = mouth.update({ db: -18, voice: 1, vowels, sure: 1 - closed, closed });
+      return Object.fromEntries(toParameters(m).map((p) => [p.id, p.value]));
+    };
+    const sum = (p) => p.VoiceA + p.VoiceI + p.VoiceU + p.VoiceE + p.VoiceO;
+    assert.ok(sum(run(0, 30)) > 0.9);
+    const closed = run(1, 10);
+    assert.ok(closed.MouthOpen < 0.15 && sum(closed) < 0.15, v);
+    assert.ok(closed.VoiceSilence > 0.5);
+    assert.ok(sum(run(0, 20)) > 0.9);
+  }
+});
