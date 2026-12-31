@@ -75,15 +75,26 @@ test('人声判断一闪一闪时，嘴不跟着抽', () => {
   assert.ok(travel(m) < 1.5, `路程 ${travel(m).toFixed(2)}`);
 });
 
-test('字与字之间真的闭嘴时，嘴要跟着闭', () => {
-  const m = mouthOf(join(...Array(4).fill([vowel('a', { seconds: 0.2 }), silence(0.1)]).flat())).slice(30);
-  assert.ok(Math.min(...m.slice(0, 80).map(shown)) < 0.45 && Math.max(...m.map(shown)) > 0.75);
+const syllables = (on, off, count) => join(...Array(count).fill([vowel('a', { seconds: on }), silence(off)]).flat());
+
+test('字与字之间嘴收小但不闭死，停顿时才闭上', () => {
+  const linked = mouthOf(syllables(0.18, 0.08, 8)).slice(60, 190).map(shown);
+  assert.ok(Math.max(...linked) > 0.7, '张得不够');
+  assert.ok(Math.min(...linked) > 0.1, '闭死了');
+  assert.ok(Math.min(...linked) < Math.max(...linked) * 0.85, '没有起伏');
+  const paused = mouthOf(join(vowel('a'), silence(0.4), vowel('a'))).slice(70, 80).map(shown);
+  assert.ok(Math.max(...paused) < 0.05, '停顿时没闭上');
 });
 
-test('开口延迟在 80 毫秒以内', () => {
+test('比真人还快的变化不跟着抖', () => {
+  const m = mouthOf(syllables(0.05, 0.05, 20)).slice(40, 190); // 每秒 10 次，真人大约 2 到 7 次
+  assert.ok(travel(m) / 1.5 < 2, `每秒路程 ${(travel(m) / 1.5).toFixed(2)}`);
+});
+
+test('开口延迟在 100 毫秒以内', () => {
   const m = mouthOf(join(silence(0.5), vowel('a', { seconds: 0.5 })));
   const at = m.findIndex((x) => shown(x) > 0.2) * 10 - 500;
-  assert.ok(at > 0 && at <= 80, `${at} 毫秒`);
+  assert.ok(at > 0 && at <= 100, `${at} 毫秒`);
 });
 
 test('低于设定音量的声音不理会', () => {

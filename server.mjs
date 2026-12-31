@@ -3,6 +3,7 @@ import { execFile } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { createApp } from './lib/app.mjs';
 import { Capture, buildHelper } from './lib/capture.mjs';
+import { loadVoiceDetector } from './lib/voice.mjs';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 const dataDir = path.join(root, 'data');
@@ -19,7 +20,14 @@ if (process.platform !== 'win32') {
 
 let app;
 try {
-  app = await createApp({ dataDir, httpPort, capture: new Capture(await buildHelper(dataDir)) });
+  const [exe, detector] = await Promise.all([
+    buildHelper(dataDir),
+    loadVoiceDetector().catch((err) => {
+      console.log(`人声模型没有加载成功，改用较简单的判断：${err.message}`);
+      return null;
+    }),
+  ]);
+  app = await createApp({ dataDir, httpPort, detector, capture: new Capture(exe) });
 } catch (err) {
   if (err.code === 'EADDRINUSE') {
     console.log(`端口 ${httpPort} 已被占用，插件多半已经在运行：${url}`);
