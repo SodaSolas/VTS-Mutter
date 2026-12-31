@@ -1,3 +1,5 @@
+<img src="docs/icon.png" width="96" alt="">
+
 # VTS-Mutter
 
 VTube Studio 插件。听某个应用或麦克风里的人声，让模型跟着对口型。
@@ -5,6 +7,8 @@ VTube Studio 插件。听某个应用或麦克风里的人声，让模型跟着�
 选应用的方式和 OBS 的“应用音频捕获”一样，只听选中的那一个，不需要虚拟声卡。
 
 需要 Windows 10 2004 以上和 Node.js 22 以上，不用另外安装别的。判断人声和口型的两个小模型都已经带上，在本机运行，声音不会上传。
+
+![VTS-Mutter 的界面和几种口型](docs/preview.png)
 
 ## 使用
 
