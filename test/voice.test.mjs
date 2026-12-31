@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { loadVoiceDetector } from '../lib/voice.mjs';
 import { Analyzer, withSpeech } from '../lib/analyzer.mjs';
 import { Mouth } from '../lib/mouth.mjs';
-import { drums, hiss, join, mix, sideChords, silence, typing, vowel } from './synth.mjs';
+import { beep, drums, hiss, join, mix, sideChords, silence, typing, vowel } from './synth.mjs';
 
 const detector = await loadVoiceDetector();
 /** 按真实的节奏一小块一小块喂，返回判为说话的比例 */
@@ -81,4 +81,42 @@ test('含人声模型的合成 a 开口延迟中位数不超过 100 毫秒', asy
   }
   delays.sort((a, b) => a - b);
   assert.ok((delays[15] + delays[16]) / 2 <= 100, delays.join(', '));
+});
+
+test('大声后停顿再轻声起句，检测器能重新接上，音量门限仍按原声生效', async () => {
+  for (const voice of ['male', 'female']) {
+    for (const gap of [1050, 1100, 1150, 1200]) {
+      detector.reset();
+      const analyzer = new Analyzer();
+      const normal = new Mouth();
+      const gated = new Mouth();
+      gated.settings.gate = -35;
+      const sound = join(silence(0.5), vowel('a', { voice, level: 0.4 }),
+        silence(gap / 1000), vowel('a', { voice, level: 0.01 }));
+      const onset = 900 + gap;
+      let peak = 0;
+      for (let i = 0; i < (onset + 200) * 32; i += 320) {
+        const chunk = sound.subarray(i, i + 320);
+        detector.push(chunk);
+        analyzer.push(chunk, (frame) => {
+          const judged = withSpeech(frame, detector.speech);
+          const m = normal.update(judged);
+          const muted = gated.update(judged);
+          if (i / 32 >= onset) {
+            peak = Math.max(peak, m.open * m.weight);
+            assert.equal(muted.weight, 0);
+          }
+        });
+        await detector.settled();
+      }
+      assert.ok(peak > 0.1, `${voice} 停顿 ${gap} ms，开口 ${peak}`);
+    }
+  }
+});
+
+test('检测器对轻声的补偿不会把低音量杂音当作说话', async () => {
+  for (const make of [beep, hiss, typing, drums, sideChords]) {
+    const ratio = await share(make(2).map((x) => x * 0.05));
+    assert.ok(ratio < 0.05, `${make.name}: ${ratio}`);
+  }
 });

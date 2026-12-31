@@ -165,3 +165,43 @@ test('闭唇时元音跟着收住，再次开口时恢复', () => {
     assert.ok(sum(run(0, 20)) > 0.9);
   }
 });
+
+function phrase() {
+  const mouth = new Mouth();
+  return (key, frames, db = -20, sure = 1) => {
+    const vowels = Object.fromEntries(VOWELS.map((v) => [v, Number(v === key)]));
+    let result;
+    for (let i = 0; i < frames; i++) {
+      result = mouth.update({ voice: key ? 1 : 0, db: key ? db : -120, vowels, sure });
+    }
+    return result;
+  };
+}
+
+test('轻声起句和大声后停顿再轻声都能张嘴，句尾不补响度', () => {
+  const say = phrase();
+  assert.ok(say('a', 20, -48).open > 0.45);
+  say('a', 50, -12);
+  assert.ok(say('a', 25, -48).level < 0.1);
+  say(null, 110);
+  assert.ok(say('a', 20, -48).open > 0.45);
+  assert.equal(phrase()('a', 50, -56).weight, 0);
+});
+
+test('衣和乌之间的单帧误判不拉动嘴角，持续变化在 50 毫秒内跟上', () => {
+  for (const [from, to] of [['i', 'u'], ['u', 'i']]) {
+    const say = phrase();
+    const start = say(from, 40).smile;
+    assert.ok(Math.abs(say(to, 1).smile - start) < 0.06);
+    assert.ok(say(to, 4).vowels[to] > 0.8);
+  }
+});
+
+test('快速交替发啊和衣时下巴能收小，也能重新张开', () => {
+  const say = phrase();
+  say('a', 40);
+  for (let i = 0; i < 5; i++) {
+    assert.ok(say('i', 10).open < 0.6);
+    assert.ok(say('a', 10).open > 0.72);
+  }
+});
